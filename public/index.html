@@ -3991,7 +3991,7 @@
       '<details class="finder" id="' + (P === "ff" ? "finder" : "finder_" + P) + '"><summary>✈️ Znajdź tani lot (Travelpayouts) — uzupełni cenę, termin i link za Ciebie</summary>' +
         '<div class="two-col">' +
           '<div class="field"><label for="' + id("from") + '">Skąd</label><input id="' + id("from") + '" list="' + id("from_list") + '" autocomplete="off" value="' + escapeHtml(last) + '" placeholder="np. Warszawa"><datalist id="' + id("from_list") + '"></datalist></div>' +
-          '<div class="field"><label for="' + id("to") + '">Dokąd</label><input id="' + id("to") + '" list="' + id("to_list") + '" autocomplete="off" placeholder="np. Rzym"><datalist id="' + id("to_list") + '"></datalist></div>' +
+          '<div class="field"><label for="' + id("to") + '">Dokąd (puste = gdziekolwiek, najtańsze)</label><input id="' + id("to") + '" list="' + id("to_list") + '" autocomplete="off" placeholder="zostaw puste, żeby szukać wszędzie"><datalist id="' + id("to_list") + '"></datalist></div>' +
         "</div>" +
         '<div class="field"><label for="' + id("mode") + '">Termin</label><select id="' + id("mode") + '">' +
           '<option value="month">Najtańszy w wybranym miesiącu</option>' +
@@ -4010,6 +4010,7 @@
             '<option value="2">± 2 dni</option><option value="3">± 3 dni</option></select>' +
             '<span class="hint">Travelpayouts pokazuje ceny, które ostatnio znaleźli użytkownicy — dla dokładnej daty czasem ich brak. Wtedy spróbuj ±2 dni albo trybu miesiąca.</span></div>' +
         "</div>" +
+        '<div id="' + id("stayBox") + '" class="field"><label>Długość pobytu (dni) — dla wyszukiwania „gdziekolwiek”</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="' + id("minD") + '" type="number" min="1" max="30" value="3" style="width:90px" aria-label="Pobyt od (dni)"> <span>do</span> <input id="' + id("maxD") + '" type="number" min="1" max="30" value="10" style="width:90px" aria-label="Pobyt do (dni)"> <span class="hint">dni (maks. 30). Np. 4 i 5, albo 3–10. Szuka lotów w tam i z powrotem w wybranym miesiącu wylotu.</span></div></div>' +
         '<div class="field checkbox-field"><input type="checkbox" id="' + id("direct") + '"><label for="' + id("direct") + '" style="font-size:13px;font-weight:500;color:var(--ink)">Tylko loty bezpośrednie</label></div>' +
         '<button type="button" class="btn ghost small" id="' + id("go") + '">Szukaj lotów</button> ' +
         '<button type="button" class="btn ghost small" id="' + id("check") + '">Sprawdź połączenie</button>' +
@@ -4411,6 +4412,9 @@
       b.min = this.value || todayIso();
     });
 
+    function setToFrom(r) { // wynik „gdziekolwiek” niesie własny kierunek – wpisz go w pole „Dokąd”, żeby reszta formularza działała tak jak zwykle
+      if (r && r.destination_name) $("to").value = r.destination_name + (r.country ? ", " + r.country : "") + " (" + r.destination + ")";
+    }
     function showResults(list, requestedDep) {
       results = list;
       $("results").innerHTML = list.map(function (r, i) {
@@ -4419,18 +4423,38 @@
         var stay = dep && ret ? nightsText(daysBetweenIso(dep, ret)) : "";
         var stops = r.transfers === 0 ? "bez przesiadek" : (r.transfers ? r.transfers + " przesiadk" + (r.transfers === 1 ? "a" : "i") : "");
         var exact = requestedDep && dep === requestedDep ? ' <span class="ff-badge">wybrany termin</span>' : "";
-        return '<div class="ff-row"><div><b class="mono">' + escapeHtml(formatPrice(r.price, r.currency || "PLN")) + "</b> · " + escapeHtml(when) + exact +
+        var place = r.destination_name ? '<b>📍 ' + escapeHtml(r.destination_name) + (r.country ? ", " + escapeHtml(r.country) : "") + "</b> · " : "";
+        return '<div class="ff-row"><div>' + place + '<b class="mono">' + escapeHtml(formatPrice(r.price, r.currency || "PLN")) + "</b> · " + escapeHtml(when) + exact +
           (stay ? " · " + escapeHtml(stay) : "") + (r.airline ? " · " + escapeHtml(r.airline) : "") + (stops ? " · " + escapeHtml(stops) : "") + "</div>" +
           '<span class="ff-actions"><button type="button" class="btn primary small" data-ff-use="' + i + '">Użyj</button> ' +
           '<button type="button" class="btn ghost small" data-ff-term="' + i + '" title="Dodaj jako dodatkowy dostępny termin">+ Termin</button> ' +
           '<button type="button" class="btn ghost small" data-ff-card="' + i + '" title="Narysuj kartę lotu (godziny, trasa, czas, cena) i dodaj ją jako zrzut ekranu">🖼 Dodaj kartę lotu</button></span></div>';
-      }).join("") + (list.length > 1 ? '<div style="margin-top:8px"><button type="button" class="btn ghost small" data-ff-termall="1">+ Dodaj wszystkie jako terminy</button></div>' : "");
+      }).join("") + (list.length > 1 && !list[0].destination_name ? '<div style="margin-top:8px"><button type="button" class="btn ghost small" data-ff-termall="1">+ Dodaj wszystkie jako terminy</button></div>' : "");
     }
 
     $("go").addEventListener("click", function () {
       var o = ffCode($("from").value), d = ffCode($("to").value);
-      if (!o || !d) { msg("err", "Wybierz miejsce z podpowiedzi (lub wpisz kod lotniska, np. WAW)."); return; }
+      var anywhere = !$("to").value.trim();
+      if (!o || (!d && !anywhere)) { msg("err", "Wybierz miejsce z podpowiedzi (lub wpisz kod lotniska, np. WAW). Pole „Dokąd” możesz zostawić puste, żeby szukać gdziekolwiek."); return; }
       var direct = $("direct").checked, btn = $("go");
+      if (anywhere) {
+        var mo = $("month").value, mn = parseInt($("minD").value, 10), mx = parseInt($("maxD").value, 10);
+        if ($("mode").value === "dates") { $("mode").value = "month"; syncMode(); }
+        mo = $("month").value;
+        if (!mo) { msg("err", "Wybierz miesiąc wylotu."); return; }
+        if (mo < todayIso().slice(0, 7)) { msg("err", "Ten miesiąc już minął."); return; }
+        if (!(mn >= 1) || !(mx >= 1) || mn > 30 || mx > 30) { msg("err", "Podaj długość pobytu od 1 do 30 dni."); return; }
+        if (mn > mx) { var sw = mn; mn = mx; mx = sw; $("minD").value = mn; $("maxD").value = mx; }
+        try { localStorage.setItem("traveldeals.ffFrom", $("from").value.trim()); } catch (e) {}
+        btn.disabled = true; msg("", ""); $("results").innerHTML = '<span class="hint">Szukam najtańszych lotów z ' + escapeHtml(ffName($("from").value).split(",")[0]) + ' w całym świecie…</span>';
+        SB.callFn("flights", { action: "explore", origin: o, month: mo, min_days: mn, max_days: mx, direct: direct }).then(function (list) {
+          btn.disabled = false; list = list || [];
+          if (!list.length) { $("results").innerHTML = ""; msg("err", "Brak zapisanych cen dla tych kryteriów. Rozszerz zakres dni pobytu, zmień miesiąc albo wyłącz „tylko bezpośrednie”. Travelpayouts pokazuje ceny, które ostatnio znaleźli użytkownicy, więc nie dla każdego kierunku są dostępne."); return; }
+          showResults(list, "");
+          $("results").insertAdjacentHTML("afterbegin", '<div class="hint" style="margin-bottom:6px">Najtańsze połączenie do każdego kierunku (' + list.length + '), pobyt ' + mn + '–' + mx + ' dni. To ceny z ostatnich wyszukiwań, nie rezerwacja na żywo — przed publikacją sprawdź je w Aviasales.</div>');
+        }, function (err) { btn.disabled = false; $("results").innerHTML = ""; msg("err", ffFnError(err)); });
+        return;
+      }
       try { localStorage.setItem("traveldeals.ffFrom", $("from").value.trim()); } catch (e) {}
       var calls, requestedDep = "";
 
@@ -4491,6 +4515,7 @@
       var tb = e.target.closest("[data-ff-term]"), ta = e.target.closest("[data-ff-termall]");
       if (tb || ta) {
         var picked = ta ? results.slice() : [results[parseInt(tb.getAttribute("data-ff-term"), 10)]];
+        if (!ta && picked[0]) setToFrom(picked[0]);
         picked.forEach(function (r) { if (r) addTerm(r); });
         msg("ok", picked.length > 1 ? "Dodano " + pluralTerms(picked.length) + " do oferty." : "Dodano termin do oferty — widać go na liście terminów w formularzu.");
         return;
@@ -4499,6 +4524,7 @@
       if (cb) {
         var cr = results[parseInt(cb.getAttribute("data-ff-card"), 10)];
         if (!cr) return;
+        setToFrom(cr);
         var cctx = { fromName: ffName($("from").value).split(",")[0].trim(), toName: ffName($("to").value).split(",")[0].trim() };
         var cold = cb.textContent; cb.disabled = true; cb.textContent = "Rysuję…";
         saveFlightCard(cr, cctx).then(function (url) {
@@ -4519,6 +4545,7 @@
       if (!b) return;
       var r = results[parseInt(b.getAttribute("data-ff-use"), 10)];
       if (!r) return;
+      setToFrom(r);
       msg("ok", fill(r, { fromName: ffName($("from").value).split(",")[0].trim(), toName: ffName($("to").value) }));
     });
   }
