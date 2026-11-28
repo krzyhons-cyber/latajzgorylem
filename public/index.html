@@ -4016,7 +4016,10 @@
           '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn ghost small" data-ff-pre="PL">Polska</button><button type="button" class="btn ghost small" data-ff-pre="EU">Cała Europa</button><button type="button" class="btn ghost small" data-ff-pre="">Wyczyść</button></div>' +
           '<div id="' + id("cc") + '" style="display:flex;gap:6px 14px;flex-wrap:wrap;margin-bottom:10px">' + FF_COUNTRIES.map(function (c) { return '<label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" data-ff-cc="' + c[0] + '"> ' + c[1] + "</label>"; }).join("") + "</div>" +
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"><div class="field"><label for="' + id("d1") + '">Wylot od</label><input type="date" id="' + id("d1") + '"></div><div class="field"><label for="' + id("d2") + '">Wylot do (puste = ten sam dzień)</label><input type="date" id="' + id("d2") + '"></div><div class="field"><label for="' + id("r1") + '">Powrót od</label><input type="date" id="' + id("r1") + '"></div><div class="field"><label for="' + id("r2") + '">Powrót do</label><input type="date" id="' + id("r2") + '"></div></div>' +
-          '<button type="button" class="btn primary" id="' + id("multiGo") + '">Szukaj z wielu lotnisk</button></details>' +
+          '<button type="button" class="btn primary" id="' + id("multiGo") + '">Szukaj z wielu lotnisk (Travelpayouts, bezpłatnie)</button> ' +
+          '<button type="button" class="btn" id="' + id("serpGo") + '" title="Dokładne ceny z Google Flights przez SerpApi – zużywa zapytania z limitu">🔎 Szukaj dokładnie (Google Flights)</button>' +
+          '<p class="hint" style="margin:8px 0 0" id="' + id("serpHint") + '">„Dokładnie” używa jednej daty wylotu (pole „Wylot od”) i zakresu powrotu („Powrót od–do”). Zużywa zapytania SerpApi — przed startem zobaczysz koszt.</p>' +
+          '<div id="' + id("serpUse") + '" class="hint" style="margin-top:4px"></div></details>' +
         '<div class="field"><label for="' + id("svc") + '">Linki do ofert z</label><select id="' + id("svc") + '"><option value="aviasales">Aviasales (Travelpayouts)</option><option value="tickets">tickets.pl (Admitad, CPC)</option></select><span class="hint">tickets.pl: link do wyszukiwania lotu tam i z powrotem na tej trasie i w tych datach, zamieniony na Twój link partnerski. Dla lotów w jedną stronę zostaje link Aviasales.</span></div>' +
         '<div class="field checkbox-field"><input type="checkbox" id="' + id("direct") + '"><label for="' + id("direct") + '" style="font-size:13px;font-weight:500;color:var(--ink)">Tylko loty bezpośrednie</label></div>' +
         '<button type="button" class="btn ghost small" id="' + id("go") + '">Szukaj lotów</button> ' +
@@ -4423,6 +4426,44 @@
     var d1 = $("d1"), r1 = $("r1"), td = todayIso();
     [d1, $("d2"), r1, $("r2")].forEach(function (x) { if (x) x.min = td; });
     if (d1) d1.addEventListener("change", function () { if (!r1.value) r1.value = d1.value; });
+    var serpUsageLine = function (u) { var el = $("serpUse"); if (el && u) el.innerHTML = "SerpApi: wykorzystano <b>" + u.used + "</b> z <b>" + u.limit + "</b> zapytań w tym miesiącu (zostało <b>" + u.left + "</b>). <button type=\"button\" class=\"btn ghost small\" id=\"" + P + "_serpRef\">Odśwież</button>"; var rb = $("serpRef"); if (rb) rb.addEventListener("click", loadSerpUsage); };
+    var loadSerpUsage = function () { var el = $("serpUse"); if (el) el.textContent = "Sprawdzam licznik SerpApi…"; return SB.callFn("flights", { action: "serp_usage" }).then(serpUsageLine, function (err) { if (el) el.textContent = "SerpApi: " + ffFnError(err); }); };
+    var mdet = $("multi"); if (mdet) mdet.addEventListener("toggle", function () { if (mdet.open && !mdet.getAttribute("data-serp")) { mdet.setAttribute("data-serp", "1"); loadSerpUsage(); } });
+    var sg = $("serpGo");
+    if (sg) sg.addEventListener("click", function () {
+      var dest = ffCode($("to").value);
+      if (!dest) { msg("err", "Wpisz miasto docelowe w polu „Dokąd” i wybierz je z podpowiedzi (np. Miami)."); return; }
+      var ccs = ccBoxes().filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute("data-ff-cc"); });
+      if (!ccs.length) { msg("err", "Zaznacz przynajmniej jeden kraj wylotu (albo kliknij „Cała Europa”)."); return; }
+      var out = d1.value, rf = r1.value, rt = $("r2").value || rf;
+      if (!out || !rf) { msg("err", "Podaj datę wylotu („Wylot od”) oraz zakres powrotu („Powrót od”–„do”)."); return; }
+      if (rt < rf || rf < out) { msg("err", "Sprawdź daty: powrót nie może być przed wylotem, a „do” przed „od”."); return; }
+      if (out < td) { msg("err", "Data wylotu już minęła."); return; }
+      if ($("d2").value && $("d2").value !== out) msg("", "W trybie „dokładnie” używam tylko daty „Wylot od” (" + out + ").");
+      sg.disabled = true; mg.disabled = true;
+      var done = function () { sg.disabled = false; mg.disabled = false; };
+      SB.callFn("flights", { action: "serp_plan", destination: dest, countries: ccs }).then(function (plan) {
+        serpUsageLine(plan.usage);
+        if (plan.total > plan.usage.left) { done(); msg("err", "To wyszukiwanie zużyłoby ok. " + plan.total + " zapytań, a zostało Ci " + plan.usage.left + ". Zawęż kraje."); return; }
+        if (!window.confirm("Wyszukiwanie dokładne zużyje ok. " + plan.total + " zapytań SerpApi (" + plan.groups + " skan lotnisk + " + plan.calendar_queries + " kalendarz cen powrotu).\nZostało Ci " + plan.usage.left + " z " + plan.usage.limit + " w tym miesiącu.\n\nKontynuować?")) { done(); return; }
+        msg("", ""); $("results").innerHTML = '<span class="hint">Skanuję ' + plan.airports + ' lotnisk w Google Flights… (do minuty)</span>';
+        var mid = (function () { var a = Date.parse(rf + "T00:00:00Z"), b = Date.parse(rt + "T00:00:00Z"); return new Date(a + Math.round((b - a) / 2 / 86400000) * 86400000).toISOString().slice(0, 10); })();
+        return SB.callFn("flights", { action: "serp_scan", destination: dest, countries: ccs, outbound_date: out, return_date: mid, direct: $("direct").checked }).then(function (res) {
+          var list = (res && res.results) || [];
+          if (!list.length) { done(); $("results").innerHTML = ""; msg("err", "Google Flights nie zwrócił ofert dla tych lotnisk i dat."); loadSerpUsage(); return; }
+          showResults(list, "");
+          $("results").insertAdjacentHTML("afterbegin", '<div class="hint" style="margin-bottom:6px" id="' + P + '_serpNote">Ceny z Google Flights dla powrotu ' + mid + '. Sprawdzam teraz najlepszą datę powrotu dla 3 najtańszych lotnisk…</div>');
+          var top = list.slice(0, 3).map(function (r) { return r.origin; });
+          return SB.callFn("flights", { action: "serp_calendar", destination: dest, origins: top, outbound_date: out, ret_from: rf, ret_to: rt, direct: $("direct").checked }).then(function (cal) {
+            var byO = {}; ((cal && cal.results) || []).forEach(function (c) { byO[c.origin] = c; });
+            var upd = list.map(function (r) { var c = byO[r.origin]; return c ? Object.assign({}, r, { price: c.price, return_at: c.return_at, departure_at: c.departure_at || r.departure_at, url: c.url, stay_days: Math.round((Date.parse(c.return_at) - Date.parse(out)) / 86400000), best: true }) : r; })
+              .sort(function (a, b) { return a.price - b.price; });
+            showResults(upd, "");
+            $("results").insertAdjacentHTML("afterbegin", '<div class="hint" style="margin-bottom:6px">Google Flights: najtańszy lot z każdego z ' + list.length + ' lotnisk. Dla 3 najtańszych wybrano najlepszą datę powrotu w Twoim zakresie (oznaczone ⭐). Reszta wg daty powrotu ' + mid + '. Ceny na żywo, ale przed publikacją sprawdź je w linku.</div>');
+          }, function () { /* kalendarz opcjonalny */ });
+        }).then(function () { done(); loadSerpUsage(); }, function (err) { done(); $("results").innerHTML = ""; msg("err", ffFnError(err)); loadSerpUsage(); });
+      }, function (err) { done(); msg("err", ffFnError(err)); });
+    });
     var mg = $("multiGo");
     if (mg) mg.addEventListener("click", function () {
       var dest = ffCode($("to").value);
@@ -4470,7 +4511,7 @@
         var stay = dep && ret ? nightsText(daysBetweenIso(dep, ret)) : "";
         var stops = r.transfers === 0 ? "bez przesiadek" : (r.transfers ? r.transfers + " przesiadk" + (r.transfers === 1 ? "a" : "i") : "");
         var exact = requestedDep && dep === requestedDep ? ' <span class="ff-badge">wybrany termin</span>' : "";
-        var svcBadge = r.svc === "tickets" ? ' <span class="ff-badge">tickets.pl</span>' : "";
+        var svcBadge = (r.best ? " ⭐" : "") + (r.svc === "tickets" ? ' <span class="ff-badge">tickets.pl</span>' : "");
         var place = r.origin_name ? '<b>🛫 ' + escapeHtml(r.origin_name) + (r.origin_country ? ", " + escapeHtml(r.origin_country) : "") + "</b> · " : r.destination_name ? '<b>📍 ' + escapeHtml(r.destination_name) + (r.country ? ", " + escapeHtml(r.country) : "") + "</b> · " : "";
         return '<div class="ff-row"><div>' + place + '<b class="mono">' + escapeHtml(formatPrice(r.price, r.currency || "PLN")) + "</b> · " + escapeHtml(when) + exact + svcBadge +
           (stay ? " · " + escapeHtml(stay) : "") + (r.airline ? " · " + escapeHtml(r.airline) : "") + (stops ? " · " + escapeHtml(stops) : "") + "</div>" +
