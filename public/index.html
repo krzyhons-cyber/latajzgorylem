@@ -4011,6 +4011,12 @@
             '<span class="hint">Travelpayouts pokazuje ceny, które ostatnio znaleźli użytkownicy — dla dokładnej daty czasem ich brak. Wtedy spróbuj ±2 dni albo trybu miesiąca.</span></div>' +
         "</div>" +
         '<div id="' + id("stayBox") + '" class="field"><label>Długość pobytu (dni) — dla wyszukiwania „gdziekolwiek”</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="' + id("minD") + '" type="number" min="1" max="30" value="3" style="width:90px" aria-label="Pobyt od (dni)"> <span>do</span> <input id="' + id("maxD") + '" type="number" min="1" max="30" value="10" style="width:90px" aria-label="Pobyt do (dni)"> <span class="hint">dni (maks. 30). Np. 4 i 5, albo 3–10. Szuka lotów w tam i z powrotem w wybranym miesiącu wylotu.</span></div></div>' +
+        '<details class="ff-multi" id="' + id("multi") + '" style="margin:10px 0;border:1px solid #f1c27a;border-radius:10px;padding:10px 12px;background:#fff8ec"><summary style="cursor:pointer;font-weight:700">🌍 Z wielu lotnisk do jednego miasta (np. cała Europa → Miami)</summary>' +
+          '<p class="hint" style="margin:8px 0">Wpisz miasto docelowe w polu „Dokąd”, wybierz kraje wylotu i zakresy dat. Program sprawdzi lotniska wybranych krajów i pokaże najtańszy lot z każdego z nich. Pole „Skąd” jest tu pomijane.</p>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn ghost small" data-ff-pre="PL">Polska</button><button type="button" class="btn ghost small" data-ff-pre="EU">Cała Europa</button><button type="button" class="btn ghost small" data-ff-pre="">Wyczyść</button></div>' +
+          '<div id="' + id("cc") + '" style="display:flex;gap:6px 14px;flex-wrap:wrap;margin-bottom:10px">' + FF_COUNTRIES.map(function (c) { return '<label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" data-ff-cc="' + c[0] + '"> ' + c[1] + "</label>"; }).join("") + "</div>" +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"><div class="field"><label for="' + id("d1") + '">Wylot od</label><input type="date" id="' + id("d1") + '"></div><div class="field"><label for="' + id("d2") + '">Wylot do (puste = ten sam dzień)</label><input type="date" id="' + id("d2") + '"></div><div class="field"><label for="' + id("r1") + '">Powrót od</label><input type="date" id="' + id("r1") + '"></div><div class="field"><label for="' + id("r2") + '">Powrót do</label><input type="date" id="' + id("r2") + '"></div></div>' +
+          '<button type="button" class="btn primary" id="' + id("multiGo") + '">Szukaj z wielu lotnisk</button></details>' +
         '<div class="field"><label for="' + id("svc") + '">Linki do ofert z</label><select id="' + id("svc") + '"><option value="aviasales">Aviasales (Travelpayouts)</option><option value="tickets">tickets.pl (Admitad, CPC)</option></select><span class="hint">tickets.pl: link do wyszukiwania lotu tam i z powrotem na tej trasie i w tych datach, zamieniony na Twój link partnerski. Dla lotów w jedną stronę zostaje link Aviasales.</span></div>' +
         '<div class="field checkbox-field"><input type="checkbox" id="' + id("direct") + '"><label for="' + id("direct") + '" style="font-size:13px;font-weight:500;color:var(--ink)">Tylko loty bezpośrednie</label></div>' +
         '<button type="button" class="btn ghost small" id="' + id("go") + '">Szukaj lotów</button> ' +
@@ -4378,6 +4384,7 @@
     return SB.uploadDataUrl(dataUrl);
   }
 
+  var FF_COUNTRIES = [["PL", "Polska"], ["DE", "Niemcy"], ["GB", "Wielka Brytania"], ["FR", "Francja"], ["ES", "Hiszpania"], ["IT", "Włochy"], ["NL", "Holandia"], ["BE", "Belgia"], ["AT", "Austria"], ["CH", "Szwajcaria"], ["CZ", "Czechy"], ["SK", "Słowacja"], ["HU", "Węgry"], ["DK", "Dania"], ["SE", "Szwecja"], ["NO", "Norwegia"], ["FI", "Finlandia"], ["IE", "Irlandia"], ["PT", "Portugalia"], ["GR", "Grecja"], ["HR", "Chorwacja"], ["RO", "Rumunia"], ["BG", "Bułgaria"], ["LT", "Litwa"], ["LV", "Łotwa"], ["EE", "Estonia"], ["SI", "Słowenia"], ["RS", "Serbia"], ["CY", "Cypr"], ["MT", "Malta"], ["IS", "Islandia"], ["LU", "Luksemburg"]];
   function wireFlightFinder(P, fill, addTerm) {
     var $ = function (n) { return byId(P + "_" + n); };
     if (!$("go")) return;
@@ -4408,6 +4415,33 @@
     }
     $("mode").addEventListener("change", syncMode); syncMode();
     $("svc").addEventListener("change", function () { if (rawResults.length) showResults(rawResults, lastReq); });
+    var ccBoxes = function () { return Array.prototype.slice.call(document.querySelectorAll("#" + P + "_cc [data-ff-cc]")); };
+    Array.prototype.forEach.call(document.querySelectorAll("#" + P + "_multi [data-ff-pre]"), function (b) { b.addEventListener("click", function () {
+      var pre = b.getAttribute("data-ff-pre");
+      ccBoxes().forEach(function (c) { c.checked = pre === "EU" || (pre === "PL" && c.getAttribute("data-ff-cc") === "PL"); });
+    }); });
+    var d1 = $("d1"), r1 = $("r1"), td = todayIso();
+    [d1, $("d2"), r1, $("r2")].forEach(function (x) { if (x) x.min = td; });
+    if (d1) d1.addEventListener("change", function () { if (!r1.value) r1.value = d1.value; });
+    var mg = $("multiGo");
+    if (mg) mg.addEventListener("click", function () {
+      var dest = ffCode($("to").value);
+      if (!dest) { msg("err", "Wpisz miasto docelowe w polu „Dokąd” i wybierz je z podpowiedzi (np. Miami)."); return; }
+      var ccs = ccBoxes().filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute("data-ff-cc"); });
+      if (!ccs.length) { msg("err", "Zaznacz przynajmniej jeden kraj wylotu (albo kliknij „Cała Europa”)."); return; }
+      var a1 = d1.value, a2 = $("d2").value || a1, b1 = r1.value, b2 = $("r2").value || b1;
+      if (!a1 || !b1) { msg("err", "Podaj datę wylotu i powrotu (lub zakresy)."); return; }
+      if (a2 < a1 || b2 < b1 || b1 < a1) { msg("err", "Sprawdź daty: powrót nie może być przed wylotem, a „do” przed „od”."); return; }
+      if (a1 < td) { msg("err", "Data wylotu już minęła."); return; }
+      mg.disabled = true; msg("", "");
+      $("results").innerHTML = '<span class="hint">Sprawdzam lotniska (' + ccs.length + ' krajów)… to może potrwać do minuty.</span>';
+      SB.callFn("flights", { action: "multi", destination: dest, countries: ccs, dep_from: a1, dep_to: a2, ret_from: b1, ret_to: b2, direct: $("direct").checked }).then(function (res) {
+        mg.disabled = false; var list = (res && res.results) || [];
+        if (!list.length) { $("results").innerHTML = ""; msg("err", "Brak zapisanych cen dla tych kryteriów (sprawdzono " + ((res && res.searched) || 0) + " lotnisk). Rozszerz zakres dat albo dodaj kraje. Travelpayouts pokazuje ceny z ostatnich wyszukiwań, więc nie dla każdej trasy są dostępne."); return; }
+        showResults(list, "");
+        $("results").insertAdjacentHTML("afterbegin", '<div class="hint" style="margin-bottom:6px">Najtańszy lot z każdego z ' + list.length + ' lotnisk (sprawdzono ' + res.searched + '). To ceny z ostatnich wyszukiwań, nie rezerwacja na żywo — sprawdź w Aviasales przed publikacją.</div>');
+      }, function (err) { mg.disabled = false; $("results").innerHTML = ""; msg("err", ffFnError(err)); });
+    });
     $("dep").addEventListener("change", function () {
       var b = $("back");
       if (b.value && b.value < this.value) b.value = this.value;
@@ -4415,6 +4449,7 @@
     });
 
     function setToFrom(r) { // wynik „gdziekolwiek” niesie własny kierunek – wpisz go w pole „Dokąd”, żeby reszta formularza działała tak jak zwykle
+      if (r && r.origin_name) $("from").value = r.origin_name + " (" + r.origin + ")";
       if (r && r.destination_name) $("to").value = r.destination_name + (r.country ? ", " + r.country : "") + " (" + r.destination + ")";
     }
     function ticketsPlLink(r) { // https://tickets.pl/avia/search/result/KRK/PMO/08.02.2027/11.02.2027 → przez regułę Admitad
@@ -4436,7 +4471,7 @@
         var stops = r.transfers === 0 ? "bez przesiadek" : (r.transfers ? r.transfers + " przesiadk" + (r.transfers === 1 ? "a" : "i") : "");
         var exact = requestedDep && dep === requestedDep ? ' <span class="ff-badge">wybrany termin</span>' : "";
         var svcBadge = r.svc === "tickets" ? ' <span class="ff-badge">tickets.pl</span>' : "";
-        var place = r.destination_name ? '<b>📍 ' + escapeHtml(r.destination_name) + (r.country ? ", " + escapeHtml(r.country) : "") + "</b> · " : "";
+        var place = r.origin_name ? '<b>🛫 ' + escapeHtml(r.origin_name) + (r.origin_country ? ", " + escapeHtml(r.origin_country) : "") + "</b> · " : r.destination_name ? '<b>📍 ' + escapeHtml(r.destination_name) + (r.country ? ", " + escapeHtml(r.country) : "") + "</b> · " : "";
         return '<div class="ff-row"><div>' + place + '<b class="mono">' + escapeHtml(formatPrice(r.price, r.currency || "PLN")) + "</b> · " + escapeHtml(when) + exact + svcBadge +
           (stay ? " · " + escapeHtml(stay) : "") + (r.airline ? " · " + escapeHtml(r.airline) : "") + (stops ? " · " + escapeHtml(stops) : "") + "</div>" +
           '<span class="ff-actions"><button type="button" class="btn primary small" data-ff-use="' + i + '">Użyj</button> ' +
