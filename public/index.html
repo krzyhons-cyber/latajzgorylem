@@ -4011,6 +4011,7 @@
             '<span class="hint">Travelpayouts pokazuje ceny, które ostatnio znaleźli użytkownicy — dla dokładnej daty czasem ich brak. Wtedy spróbuj ±2 dni albo trybu miesiąca.</span></div>' +
         "</div>" +
         '<div id="' + id("stayBox") + '" class="field"><label>Długość pobytu (dni) — dla wyszukiwania „gdziekolwiek”</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="' + id("minD") + '" type="number" min="1" max="30" value="3" style="width:90px" aria-label="Pobyt od (dni)"> <span>do</span> <input id="' + id("maxD") + '" type="number" min="1" max="30" value="10" style="width:90px" aria-label="Pobyt do (dni)"> <span class="hint">dni (maks. 30). Np. 4 i 5, albo 3–10. Szuka lotów w tam i z powrotem w wybranym miesiącu wylotu.</span></div></div>' +
+        '<div class="field"><label for="' + id("svc") + '">Linki do ofert z</label><select id="' + id("svc") + '"><option value="aviasales">Aviasales (Travelpayouts)</option><option value="tickets">tickets.pl (Admitad, CPC)</option></select><span class="hint">tickets.pl: link do wyszukiwania lotu tam i z powrotem na tej trasie i w tych datach, zamieniony na Twój link partnerski. Dla lotów w jedną stronę zostaje link Aviasales.</span></div>' +
         '<div class="field checkbox-field"><input type="checkbox" id="' + id("direct") + '"><label for="' + id("direct") + '" style="font-size:13px;font-weight:500;color:var(--ink)">Tylko loty bezpośrednie</label></div>' +
         '<button type="button" class="btn ghost small" id="' + id("go") + '">Szukaj lotów</button> ' +
         '<button type="button" class="btn ghost small" id="' + id("check") + '">Sprawdź połączenie</button>' +
@@ -4380,7 +4381,7 @@
   function wireFlightFinder(P, fill, addTerm) {
     var $ = function (n) { return byId(P + "_" + n); };
     if (!$("go")) return;
-    var results = [];
+    var results = [], lastReq = "";
     function msg(kind, text) { $("msg").innerHTML = text ? '<div class="msg ' + kind + '">' + escapeHtml(text) + "</div>" : ""; }
 
     ["from", "to"].forEach(function (n) {
@@ -4406,6 +4407,7 @@
       $("datesBox").style.display = dates ? "" : "none";
     }
     $("mode").addEventListener("change", syncMode); syncMode();
+    $("svc").addEventListener("change", function () { if (rawResults.length) showResults(rawResults, lastReq); });
     $("dep").addEventListener("change", function () {
       var b = $("back");
       if (b.value && b.value < this.value) b.value = this.value;
@@ -4415,7 +4417,17 @@
     function setToFrom(r) { // wynik „gdziekolwiek” niesie własny kierunek – wpisz go w pole „Dokąd”, żeby reszta formularza działała tak jak zwykle
       if (r && r.destination_name) $("to").value = r.destination_name + (r.country ? ", " + r.country : "") + " (" + r.destination + ")";
     }
+    function ticketsPlLink(r) { // https://tickets.pl/avia/search/result/KRK/PMO/08.02.2027/11.02.2027 → przez regułę Admitad
+      var d = String(r.departure_at || "").slice(0, 10), b = String(r.return_at || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d{4}-\d{2}-\d{2}$/.test(b) || !/^[A-Z]{3}$/.test(r.origin || "") || !/^[A-Z]{3}$/.test(r.destination || "")) return null;
+      var f = function (x) { return x.slice(8, 10) + "." + x.slice(5, 7) + "." + x.slice(0, 4); };
+      var raw = "https://tickets.pl/avia/search/result/" + r.origin + "/" + r.destination + "/" + f(d) + "/" + f(b);
+      return tdConvert(raw) || raw;
+    }
+    var rawResults = [];
     function showResults(list, requestedDep) {
+      rawResults = list; lastReq = requestedDep;
+      if ($("svc") && $("svc").value === "tickets") list = list.map(function (r) { var u = ticketsPlLink(r); return u ? Object.assign({}, r, { url: u, svc: "tickets" }) : r; });
       results = list;
       $("results").innerHTML = list.map(function (r, i) {
         var dep = String(r.departure_at || "").slice(0, 10), ret = String(r.return_at || "").slice(0, 10);
@@ -4423,8 +4435,9 @@
         var stay = dep && ret ? nightsText(daysBetweenIso(dep, ret)) : "";
         var stops = r.transfers === 0 ? "bez przesiadek" : (r.transfers ? r.transfers + " przesiadk" + (r.transfers === 1 ? "a" : "i") : "");
         var exact = requestedDep && dep === requestedDep ? ' <span class="ff-badge">wybrany termin</span>' : "";
+        var svcBadge = r.svc === "tickets" ? ' <span class="ff-badge">tickets.pl</span>' : "";
         var place = r.destination_name ? '<b>📍 ' + escapeHtml(r.destination_name) + (r.country ? ", " + escapeHtml(r.country) : "") + "</b> · " : "";
-        return '<div class="ff-row"><div>' + place + '<b class="mono">' + escapeHtml(formatPrice(r.price, r.currency || "PLN")) + "</b> · " + escapeHtml(when) + exact +
+        return '<div class="ff-row"><div>' + place + '<b class="mono">' + escapeHtml(formatPrice(r.price, r.currency || "PLN")) + "</b> · " + escapeHtml(when) + exact + svcBadge +
           (stay ? " · " + escapeHtml(stay) : "") + (r.airline ? " · " + escapeHtml(r.airline) : "") + (stops ? " · " + escapeHtml(stops) : "") + "</div>" +
           '<span class="ff-actions"><button type="button" class="btn primary small" data-ff-use="' + i + '">Użyj</button> ' +
           '<button type="button" class="btn ghost small" data-ff-term="' + i + '" title="Dodaj jako dodatkowy dostępny termin">+ Termin</button> ' +
