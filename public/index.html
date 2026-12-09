@@ -572,6 +572,7 @@
     ".gd-body{font-size:16.5px;line-height:1.7;color:#0b1a30}.gd-body h2{font-size:22px;margin:26px 0 8px;color:#0b2447}.gd-body h2:first-child{margin-top:0}.gd-body h3{font-size:18px;margin:20px 0 6px;color:#0b2447}",
     ".gd-body p,.gd-body li{color:#0b1a30}.gd-body ul,.gd-body ol{padding-left:22px}.gd-body li{margin:4px 0}.gd-body img{max-width:100%;border-radius:10px}.gd-body a{color:#14598c;font-weight:600}.gd-body strong{color:#0b1a30}.gd-body em{color:#33475f}",
     ".gd-tip{background:#fff6e0;border-left:4px solid #feac23;border-radius:8px;padding:12px 14px;margin:16px 0;font-size:15.5px;color:#3a2a00}.gd-tip strong{color:#3a2a00}",
+    ".ch-log{max-height:58vh;min-height:140px;overflow:auto;background:#fff;border:1px solid #d5dfeb;border-radius:12px;padding:10px;color:#12263a}.ch-m{margin:0 0 12px}.ch-who{font-size:11.5px;font-weight:700;color:#5a6f86;margin-bottom:2px}.ch-b{border-radius:12px;padding:8px 12px;line-height:1.5;font-size:14.5px;overflow-wrap:anywhere}.ch-u .ch-b{background:#e4f0fc}.ch-a .ch-b{background:#f4f6f9}.ch-b p{margin:0 0 6px}.ch-b ul,.ch-b ol{margin:4px 0 8px 20px;padding:0}.ch-b code{background:#e9edf2;border-radius:4px;padding:1px 4px;font-size:13px}.ch-code{background:#0f1d2e;color:#e8f1fb;border-radius:8px;padding:10px;overflow:auto;font-size:12.5px;white-space:pre-wrap;margin:6px 0}.ch-imgs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.ch-imgs img{max-height:120px;border-radius:8px}.ch-meta{margin-top:3px;font-size:12px}.ch-pend{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.ch-pi{position:relative}.ch-pi img{height:64px;border-radius:8px;display:block}.ch-pi button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:#b3261e;color:#fff;cursor:pointer;line-height:1}.ch-row{display:flex;gap:8px;margin-top:8px;align-items:flex-end}.ch-row textarea{flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid #c9d6e4;background:#fff;color:#12263a;font:inherit}.ch-btns{display:flex;flex-direction:column;gap:6px}",
     ".gd-adm-filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.gd-adm-filters input,.gd-adm-filters select{flex:1 1 150px;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid #c9d6e4;background:#fff;color:#12263a;font:inherit}",
     ".gd-yt{margin:18px auto;max-width:640px}.gd-yt-s{max-width:320px}.gd-yt-play,.gd-yt iframe{display:block;position:relative;width:100%;aspect-ratio:16/9;border:0;border-radius:10px;overflow:hidden;background:#000;padding:0;cursor:pointer}.gd-yt-s .gd-yt-play,.gd-yt-s iframe{aspect-ratio:9/16}.gd-yt-play img{width:100%;height:100%;object-fit:cover;display:block}.gd-yt-btn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:rgba(255,0,0,.9);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;padding-left:4px}.gd-yt-link{display:block;text-align:center;font-size:12.5px;margin-top:6px;color:#1f5f99}",
     ".gd-ad{margin:24px 0 6px;text-align:center}.gd-ad small{display:block;font-size:11px;color:#d6e7f8;margin-bottom:6px;letter-spacing:.04em;text-transform:uppercase}.gd-ad a{display:inline-block;max-width:100%}.gd-ad img{max-width:100%;height:auto;border-radius:8px;display:block}",
@@ -2977,11 +2978,136 @@
     if (out) out.hidden = !canEditPage;
   }
 
+  /* ===== 💬 Asystent AI: czat z Claude w panelu admina (funkcja Edge „chat”, klucz w Supabase Secrets) ===== */
+  var CHAT_KEY = "latajzgorylem_chat_v1";
+  var chatState = { msgs: [], model: "sonnet", system: "", pending: [], busy: false, tokens: { i: 0, o: 0 }, err: "" };
+  (function () {
+    try { var j = JSON.parse(localStorage.getItem(CHAT_KEY) || "null"); if (j && Array.isArray(j.msgs)) { chatState.msgs = j.msgs.slice(-40); chatState.model = j.model || "sonnet"; chatState.system = j.system || ""; chatState.tokens = j.tokens || chatState.tokens; } } catch (e) {}
+  })();
+  function chatSave() {
+    try { localStorage.setItem(CHAT_KEY, JSON.stringify({ msgs: chatState.msgs.map(function (m) { return { role: m.role, text: m.text, nimg: m.nimg || (m.images ? m.images.length : 0), usage: m.usage }; }), model: chatState.model, system: chatState.system, tokens: chatState.tokens })); } catch (e) {}
+  }
+  function chatMd(t) { // bezpieczny, prosty markdown: kod, **pogrubienie**, listy, nagłówki, linki
+    var codes = [];
+    var h = escapeHtml(String(t || "")).replace(/```[a-zA-Z0-9]*\n?([\s\S]*?)```/g, function (m, c) { codes.push(c.replace(/\n$/, "")); return "\u0000" + (codes.length - 1) + "\u0000"; });
+    var inline = function (x) {
+      return x.replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
+        .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener nofollow">$1</a>');
+    };
+    var out = [], list = null;
+    h.split("\n").forEach(function (l) {
+      var m;
+      if ((m = l.match(/^\s*[-*]\s+(.*)$/))) { if (list !== "ul") { if (list) out.push("</" + list + ">"); out.push("<ul>"); list = "ul"; } out.push("<li>" + inline(m[1]) + "</li>"); return; }
+      if ((m = l.match(/^\s*\d+[.)]\s+(.*)$/))) { if (list !== "ol") { if (list) out.push("</" + list + ">"); out.push("<ol>"); list = "ol"; } out.push("<li>" + inline(m[1]) + "</li>"); return; }
+      if (list) { out.push("</" + list + ">"); list = null; }
+      if ((m = l.match(/^#{1,4}\s+(.*)$/))) out.push("<p><b>" + inline(m[1]) + "</b></p>");
+      else if (/^\u0000\d+\u0000$/.test(l.trim())) out.push(l.trim());
+      else if (!l.trim()) out.push("<br>");
+      else out.push("<p>" + inline(l) + "</p>");
+    });
+    if (list) out.push("</" + list + ">");
+    return out.join("").replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<pre class="ch-code">' + codes[+i] + "</pre>"; });
+  }
+  function chatShrink(file, cb) { // zrzut ekranu → mały JPEG w pamięci (nic nie trafia do Supabase Storage)
+    var fr = new FileReader();
+    fr.onerror = function () { cb(null); };
+    fr.onload = function () {
+      var img = new Image();
+      img.onerror = function () { cb(null); };
+      img.onload = function () {
+        var sc = Math.min(1, 1400 / Math.max(img.width, img.height));
+        var cv = document.createElement("canvas"); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+        var cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+        try { cb(cv.toDataURL("image/jpeg", 0.8)); } catch (e) { cb(null); }
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+  function chatAddFile(file) {
+    if (!file || chatState.pending.length >= 4) return;
+    chatShrink(file, function (du) { if (du) { chatState.pending.push(du); chatRenderPending(); } });
+  }
+  function chatRenderPending() {
+    var el = byId("ch_pend"); if (!el) return;
+    el.innerHTML = chatState.pending.map(function (d, i) { return '<span class="ch-pi"><img src="' + d + '" alt="Załącznik"><button type="button" data-ch-rm="' + i + '" aria-label="Usuń załącznik">×</button></span>'; }).join("");
+    qsa("[data-ch-rm]").forEach(function (b) { b.addEventListener("click", function () { chatState.pending.splice(parseInt(b.getAttribute("data-ch-rm"), 10), 1); chatRenderPending(); }); });
+  }
+  function chatLogHtml() {
+    if (!chatState.msgs.length) return '<div class="muted" style="padding:18px 6px;text-align:center">Zadaj pytanie, wklej zrzut ekranu (Ctrl+V) lub poproś o tekst, pomysł albo analizę. Rozmowa zostaje w tej przeglądarce.</div>';
+    return chatState.msgs.map(function (m, i) {
+      var me = m.role === "user";
+      return '<div class="ch-m ' + (me ? "ch-u" : "ch-a") + '"><div class="ch-who">' + (me ? "Ty" : "Claude") + '</div><div class="ch-b">' +
+        ((m.images && m.images.length) ? '<div class="ch-imgs">' + m.images.map(function (d) { return '<img src="' + d + '" alt="Załącznik">'; }).join("") + "</div>" : (m.nimg ? '<div class="muted" style="font-size:12px">📎 ' + m.nimg + " zał.</div>" : "")) +
+        (me ? "<p>" + escapeHtml(m.text).replace(/\n/g, "<br>") + "</p>" : chatMd(m.text)) + "</div>" +
+        (me ? "" : '<div class="ch-meta"><button type="button" class="btn ghost small" data-ch-copy="' + i + '">Kopiuj</button>' + (m.usage ? '<span class="muted"> ' + m.usage.input + " → " + m.usage.output + " tokenów</span>" : "") + "</div>") + "</div>";
+    }).join("") + (chatState.busy ? '<div class="ch-m ch-a"><div class="ch-who">Claude</div><div class="ch-b muted">⏳ Piszę odpowiedź…</div></div>' : "");
+  }
+  function chatRefreshLog(scroll) {
+    var el = byId("ch_log"); if (!el) return;
+    el.innerHTML = chatLogHtml();
+    qsa("[data-ch-copy]").forEach(function (b) { b.addEventListener("click", function () {
+      var m = chatState.msgs[parseInt(b.getAttribute("data-ch-copy"), 10)]; if (!m) return;
+      try { navigator.clipboard.writeText(m.text); b.textContent = "Skopiowano ✔"; setTimeout(function () { b.textContent = "Kopiuj"; }, 1400); } catch (e) {}
+    }); });
+    if (scroll !== false) el.scrollTop = el.scrollHeight;
+  }
+  function chatApiMessages() {
+    var withImg = 0, rev = chatState.msgs.slice().reverse().map(function (m) {
+      if (m.role === "user" && m.images && m.images.length && withImg < 2) { withImg++; return { role: "user", content: [{ type: "text", text: m.text || "(zrzut ekranu)" }].concat(m.images.map(function (d) { var mm = d.match(/^data:(image\/[a-z]+);base64,(.*)$/); return mm ? { type: "image", media_type: mm[1], data: mm[2] } : null; }).filter(Boolean)) }; }
+      return { role: m.role, content: (m.nimg && !m.images ? "[załączono zrzut ekranu] " : "") + (m.text || "") };
+    });
+    return rev.reverse();
+  }
+  function chatSend() {
+    var inp = byId("ch_in"); if (!inp || chatState.busy) return;
+    var text = inp.value.trim();
+    if (!text && !chatState.pending.length) return;
+    chatState.err = "";
+    chatState.msgs.push({ role: "user", text: text, images: chatState.pending.slice(), nimg: chatState.pending.length });
+    chatState.pending = []; inp.value = ""; chatRenderPending();
+    chatState.busy = true; chatRefreshLog(); chatSave();
+    var err = byId("ch_err"); if (err) err.textContent = "";
+    SB.callFn("chat", { messages: chatApiMessages(), model: chatState.model, system: chatState.system }).then(function (r) {
+      chatState.busy = false;
+      chatState.msgs.push({ role: "assistant", text: r.text, usage: r.usage });
+      if (r.usage) { chatState.tokens.i += r.usage.input || 0; chatState.tokens.o += r.usage.output || 0; }
+      chatSave(); chatRefreshLog(); chatTokensLine();
+    }, function (e) {
+      chatState.busy = false;
+      var last = chatState.msgs.pop(); // cofnij wiadomość, żeby można było ją poprawić i wysłać ponownie
+      if (last && last.role === "user") { inp.value = last.text; chatState.pending = (last.images || []).slice(); chatRenderPending(); }
+      chatSave(); chatRefreshLog();
+      var el = byId("ch_err"); if (el) el.textContent = "⚠️ " + ((e && e.message) || "Nie udało się.") + (e && e.status === 404 ? " (funkcja „chat” nie jest jeszcze wdrożona w Supabase)" : "");
+    });
+  }
+  function chatTokensLine() { var el = byId("ch_tok"); if (el) el.textContent = "Zużyte tokeny w tej rozmowie: " + chatState.tokens.i + " wejście / " + chatState.tokens.o + " wyjście"; }
+  function renderChat() {
+    var opt = function (v, l) { return '<option value="' + v + '"' + (chatState.model === v ? " selected" : "") + ">" + l + "</option>"; };
+    byId("view").innerHTML = adminTabsHtml() + '<div class="card ch-card"><h2 style="margin:0 0 6px;font-size:18px">💬 Asystent AI (Claude)</h2>' +
+      '<p class="muted" style="font-size:13px;margin:0 0 10px">Zwykły czat z Claude na Twoim kluczu API (płacisz za tokeny w console.anthropic.com). Nie ma dostępu do plików strony ani do Twoich ofert. Wklej zrzut ekranu przez Ctrl+V lub spinacz.</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><select id="ch_model" aria-label="Model">' + opt("haiku", "Haiku — szybki i tani") + opt("sonnet", "Sonnet — domyślny") + opt("opus", "Opus — najmocniejszy, najdroższy") + '</select>' +
+      '<button type="button" class="btn ghost small" id="ch_new">Nowa rozmowa</button></div>' +
+      '<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">⚙️ Instrukcja dla Claude (opcjonalnie)</summary><textarea id="ch_sys" rows="3" placeholder="Domyślnie: asystent serwisu podróżniczego, odpowiada po polsku. Tu możesz wpisać własne zasady, np. styl wpisów na Instagramie." style="width:100%;margin-top:6px"></textarea></details>' +
+      '<div id="ch_log" class="ch-log" aria-live="polite"></div><div id="ch_pend" class="ch-pend"></div>' +
+      '<div class="ch-row"><textarea id="ch_in" rows="3" placeholder="Napisz wiadomość… (Enter = wyślij, Shift+Enter = nowa linia)" aria-label="Wiadomość"></textarea>' +
+      '<div class="ch-btns"><label class="btn ghost small" style="cursor:pointer" title="Dodaj zrzut ekranu">📎<input type="file" id="ch_file" accept="image/*" multiple hidden></label><button type="button" class="btn primary" id="ch_send">Wyślij</button></div></div>' +
+      '<div id="ch_err" style="color:#b3261e;font-size:13px;margin-top:6px"></div><div id="ch_tok" class="muted" style="font-size:12px;margin-top:4px"></div></div>';
+    wireAdminTabs();
+    byId("ch_sys").value = chatState.system;
+    byId("ch_sys").addEventListener("input", function () { chatState.system = this.value; chatSave(); });
+    byId("ch_model").addEventListener("change", function () { chatState.model = this.value; chatSave(); });
+    byId("ch_new").addEventListener("click", function () { if (chatState.msgs.length && !window.confirm("Zacząć nową rozmowę? Obecna zostanie usunięta z tej przeglądarki.")) return; chatState.msgs = []; chatState.pending = []; chatState.tokens = { i: 0, o: 0 }; chatSave(); renderChat(); });
+    byId("ch_send").addEventListener("click", chatSend);
+    byId("ch_in").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); chatSend(); } });
+    byId("ch_file").addEventListener("change", function () { Array.prototype.forEach.call(this.files || [], chatAddFile); this.value = ""; });
+    chatRefreshLog(); chatRenderPending(); chatTokensLine();
+  }
   var adminTab = "offers";
   var adminPrefill = null;
   function adminTabsHtml() {
     return '<div class="admin-tabs" style="display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap">' +
-      [["offers", "📋 Oferty i ustawienia"], ["links", "🔗 Generator linków"], ["radar", "🔎 Radar ofert"], ["iof", "📄 Oferta indywidualna"], ["guides", "📚 Niezbędnik"]].map(function (t) {
+      [["offers", "📋 Oferty i ustawienia"], ["links", "🔗 Generator linków"], ["radar", "🔎 Radar ofert"], ["iof", "📄 Oferta indywidualna"], ["guides", "📚 Niezbędnik"], ["chat", "💬 Asystent AI"]].map(function (t) {
         return '<button type="button" class="btn small' + (adminTab === t[0] ? "" : " ghost") + '" data-admintab="' + t[0] + '">' + t[1] + "</button>";
       }).join("") + "</div>";
   }
@@ -2991,6 +3117,7 @@
   function renderAdmin(canEdit) {
     if (!canEdit) { renderLogin(); return; }
     if (adminTab === "guides") { renderGuidesAdmin(); return; }
+    if (adminTab === "chat") { renderChat(); return; }
     if (adminTab === "iof") {
       byId("view").innerHTML = adminTabsHtml() + renderIof();
       wireAdminTabs(); wireIof();
@@ -4017,7 +4144,7 @@
           '<div id="' + id("cc") + '" style="display:flex;gap:6px 14px;flex-wrap:wrap;margin-bottom:10px">' + FF_COUNTRIES.map(function (c) { return '<label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" data-ff-cc="' + c[0] + '"> ' + c[1] + "</label>"; }).join("") + "</div>" +
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"><div class="field"><label for="' + id("d1") + '">Wylot od</label><input type="date" id="' + id("d1") + '"></div><div class="field"><label for="' + id("d2") + '">Wylot do (puste = ten sam dzień)</label><input type="date" id="' + id("d2") + '"></div><div class="field"><label for="' + id("r1") + '">Powrót od</label><input type="date" id="' + id("r1") + '"></div><div class="field"><label for="' + id("r2") + '">Powrót do</label><input type="date" id="' + id("r2") + '"></div></div>' +
           '<button type="button" class="btn primary" id="' + id("multiGo") + '">Szukaj z wielu lotnisk (Travelpayouts, bezpłatnie)</button> ' +
-          '<button type="button" class="btn" id="' + id("serpGo") + '" title="Dokładne ceny z Google Flights przez SerpApi – zużywa zapytania z limitu">🔎 Szukaj dokładnie (Google Flights)</button>' +
+          '<button type="button" class="btn" style="background:#0f5ea8;color:#fff;margin-top:6px" id="' + id("serpGo") + '" title="Dokładne ceny z Google Flights przez SerpApi – zużywa zapytania z limitu">🔎 Szukaj dokładnie (Google Flights)</button>' +
           '<p class="hint" style="margin:8px 0 0" id="' + id("serpHint") + '">„Dokładnie” używa jednej daty wylotu (pole „Wylot od”) i zakresu powrotu („Powrót od–do”). Zużywa zapytania SerpApi — przed startem zobaczysz koszt.</p>' +
           '<div id="' + id("serpUse") + '" class="hint" style="margin-top:4px"></div></details>' +
         '<div class="field"><label for="' + id("svc") + '">Linki do ofert z</label><select id="' + id("svc") + '"><option value="aviasales">Aviasales (Travelpayouts)</option><option value="tickets">tickets.pl (Admitad, CPC)</option></select><span class="hint">tickets.pl: link do wyszukiwania lotu tam i z powrotem na tej trasie i w tych datach, zamieniony na Twój link partnerski. Dla lotów w jedną stronę zostaje link Aviasales.</span></div>' +
@@ -4997,6 +5124,8 @@
 
     var ae = document.activeElement;
     var closest = function (sel) { return ae && ae.closest ? ae.closest(sel) : null; };
+    // Asystent AI: wklejony zrzut ekranu do rozmowy
+    if (byId("ch_in")) { chatAddFile(file); return; }
     // Niezbędnik: wklejony obraz do treści artykułu
     if (byId("gd_body") && ae === byId("gd_body")) { gdPasteImage(file); return; }
     // oferta indywidualna: wklejony zrzut → odczyt AI
