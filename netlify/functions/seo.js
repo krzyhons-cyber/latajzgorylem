@@ -200,7 +200,7 @@ async function handle(event, ua) {
 
     if (path === "/robots.txt") {
       return { statusCode: 200, headers: { "Content-Type": "text/plain; charset=utf-8" },
-        body: "User-agent: *\nAllow: /\nDisallow: /admin\n\nSitemap: " + origin + "/sitemap.xml\n" };
+        body: "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /rest/\nDisallow: /oferta/%3C\nDisallow: /oferta/<\n\nSitemap: " + origin + "/sitemap.xml\n" };
     }
 
     if (path === "/sitemap.xml") {
