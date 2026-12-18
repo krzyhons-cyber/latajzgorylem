@@ -1463,16 +1463,38 @@
       });
     }
 
+    // Zdjęcia trafiają do Cloudflare R2 (funkcja Edge „r2”), bo Supabase Storage ma mały limit transferu (Cached Egress).
+    // Gdy funkcja nie jest wdrożona lub skonfigurowana, zapis wraca do Supabase Storage, więc nic się nie psuje.
+    var r2Mode = null; // null = jeszcze nie wiadomo, true = działa, false = niedostępne w tej sesji
+    function blobToB64(blob) {
+      return new Promise(function (resolve, reject) {
+        var fr = new FileReader();
+        fr.onerror = function () { reject(new Error("read")); };
+        fr.onload = function () { resolve(String(fr.result).split(",")[1] || ""); };
+        fr.readAsDataURL(blob);
+      });
+    }
+    function uploadBlobSupabase(blob, ctype) {
+      var name = Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + (ctype === "image/webp" ? ".webp" : ".jpg");
+      // nazwa pliku jest zawsze nowa, więc można ustawić roczny cache w przeglądarce (mniej pobrań = mniejszy transfer)
+      return req("POST", "/storage/v1/object/" + BUCKET + "/" + name, {
+        headers: { "Content-Type": ctype, "x-upsert": "true", "cache-control": "max-age=31536000" }, body: blob
+      }).then(function () { return URL_ + "/storage/v1/object/public/" + BUCKET + "/" + name; });
+    }
     function uploadDataUrl(dataUrl) {
       return fresh().then(function () {
         return fetch(dataUrl).then(function (r) { return r.blob(); });
       }).then(function (blob) {
         var ctype = blob.type === "image/webp" ? "image/webp" : "image/jpeg";
-        var name = Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + (ctype === "image/webp" ? ".webp" : ".jpg");
-        // nazwa pliku jest zawsze nowa, więc można ustawić roczny cache w przeglądarce (mniej pobrań = mniejszy transfer)
-        return req("POST", "/storage/v1/object/" + BUCKET + "/" + name, {
-          headers: { "Content-Type": ctype, "x-upsert": "true", "cache-control": "max-age=31536000" }, body: blob
-        }).then(function () { return URL_ + "/storage/v1/object/public/" + BUCKET + "/" + name; });
+        if (r2Mode === false) return uploadBlobSupabase(blob, ctype);
+        return blobToB64(blob).then(function (b64) { return callFn("r2", { action: "put", content_type: ctype, data: b64 }); }).then(function (r) {
+          if (!r || !r.url) throw new Error("r2");
+          r2Mode = true; return r.url;
+        }).catch(function (e) {
+          if (e && (e.status === 404 || e.status === 503)) r2Mode = false; // niewdrożone / nieskonfigurowane: nie próbuj ponownie w tej sesji
+          try { console.warn("R2 niedostępne, zapis do Supabase Storage:", e && e.message); } catch (x) {}
+          return uploadBlobSupabase(blob, ctype);
+        });
       });
     }
 
@@ -3170,7 +3192,7 @@
     wireQuickAdd();
     wireRequiredFields();
     wireSubscribers();
-    wireImageOptimizer();
+    wireImageOptimizer(); wireR2Migration();
     wireAdminTabs();
     loadAdminStats();
   }
@@ -3182,6 +3204,7 @@
       '<p style="font-size:12.5px;color:var(--ink-dim);margin:0 0 10px">Nowe zdjęcia są już zmniejszane automatycznie (WebP, maks. 1200 px). Ten przycisk robi to samo ze zdjęciami, które są już w ofertach. Najpierw pobierze się <b>kopia zapasowa ofert (plik JSON)</b>, potem zdjęcia zostaną podmienione na mniejsze. Stare pliki zostają w magazynie, ale przestają być używane.</p>' +
       '<button type="button" class="btn" id="imgopt_scan">1. Sprawdź rozmiar zdjęć</button> <button type="button" class="btn primary" id="imgopt_run" hidden>2. Zmniejsz zdjęcia</button>' +
       ' <button type="button" class="btn" id="imgopt_thumbs">3. Utwórz miniatury kart</button>' +
+      ' <button type="button" class="btn primary" id="imgopt_r2">4. Przenieś zdjęcia do R2</button>' +
       '<div class="hint" id="imgopt_msg" role="status" style="margin-top:8px"></div></div>';
   }
   function collectStorageImages() {
@@ -3202,6 +3225,55 @@
         resolve(du);
       };
       img.src = url;
+    });
+  }
+
+  /* Jednorazowa migracja: zdjęcia z Supabase Storage → Cloudflare R2 (adresy w ofertach i poradnikach podmieniane na nowe). */
+  function wireR2Migration() {
+    var btn = byId("imgopt_r2"), msg = byId("imgopt_msg"); if (!btn) return;
+    btn.addEventListener("click", function () {
+      var recs = []; // {kind, rec}
+      (state.offers || []).forEach(function (o) { recs.push({ kind: "offer", rec: o }); });
+      (state.guides || []).forEach(function (g) { recs.push({ kind: "guide", rec: g }); });
+      var urlMap = {}, all = [];
+      recs.forEach(function (r) { (JSON.stringify(r.rec).match(STORAGE_IMG_RE) || []).forEach(function (u) { if (!urlMap[u]) { urlMap[u] = ""; all.push(u); } }); });
+      btn.disabled = true; msg.textContent = "Sprawdzam połączenie z R2…";
+      SB.callFn("r2", { action: "status" }).then(function (st) {
+        if (!st || !st.configured) throw new Error("R2 nie jest skonfigurowane. Dodaj sekrety R2_* w Supabase i wdróż funkcję „r2”.");
+        if (!all.length) { msg.textContent = "Nie ma już zdjęć w Supabase Storage do przeniesienia. ✔"; return; }
+        var i = 0, failed = [];
+        function nextBatch() {
+          if (i >= all.length) return Promise.resolve();
+          var part = all.slice(i, i + 4); i += 4;
+          msg.textContent = "Przenoszę zdjęcia… " + Math.min(i, all.length) + "/" + all.length;
+          return SB.callFn("r2", { action: "migrate", urls: part }).then(function (r) {
+            Object.keys((r && r.map) || {}).forEach(function (k) { urlMap[k] = r.map[k]; });
+            ((r && r.failed) || []).forEach(function (f) { failed.push(f); });
+          }).then(nextBatch);
+        }
+        return nextBatch().then(function () {
+          var moved = all.filter(function (u) { return urlMap[u]; });
+          var changed = [];
+          recs.forEach(function (r) {
+            var j = JSON.stringify(r.rec), before = j;
+            moved.forEach(function (u) { j = j.split(u).join(urlMap[u]); });
+            if (j !== before) { changed.push({ kind: r.kind, rec: JSON.parse(j), orig: r.rec }); }
+          });
+          var k = 0;
+          function saveNext() {
+            if (k >= changed.length) return Promise.resolve();
+            var c = changed[k++]; msg.textContent = "Zapisuję zmienione adresy… " + k + "/" + changed.length;
+            return (c.kind === "offer" ? SB.upsertOffer(c.rec) : SB.upsertGuide(c.rec)).then(function () {
+              (c.kind === "offer" ? state.offers : state.guides)[(c.kind === "offer" ? state.offers : state.guides).indexOf(c.orig)] = c.rec;
+            }, function (e) { failed.push((c.rec.slug || "") + " (zapis: " + (e && e.message) + ")"); }).then(saveNext);
+          }
+          return saveNext().then(function () {
+            msg.textContent = "✔ Przeniesiono " + moved.length + " z " + all.length + " zdjęć do R2, zaktualizowano " + changed.length + " wpisów." +
+              (failed.length ? " Błędy (" + failed.length + "): " + failed.slice(0, 3).join("; ") + (failed.length > 3 ? "…" : "") + " Możesz kliknąć przycisk ponownie." : " Stare pliki w Supabase zostają jako zapas.");
+          });
+        });
+      }).catch(function (e) { msg.textContent = "⚠️ " + ((e && e.message) || "Nie udało się.") + (e && e.status === 404 ? " (funkcja „r2” nie jest jeszcze wdrożona w Supabase)" : ""); })
+        .then(function () { btn.disabled = false; });
     });
   }
   function wireImageOptimizer() {
@@ -6299,8 +6371,10 @@
       if (res.settings) state.settings = Object.assign(state.settings, res.settings);
       if (res.site) { state.siteName = (res.site.siteName && LEGACY_NAMES.indexOf(res.site.siteName) === -1) ? res.site.siteName : state.siteName; state.tagline = res.site.tagline || state.tagline; }
       render();
-    }, function () {
-      byId("view").innerHTML = '<div class="empty"><div class="big">⚠️</div>Nie udało się wczytać ofert. Odśwież stronę za chwilę.</div>';
+    }, function (e) {
+      byId("view").innerHTML = (e && e.status === 402)
+        ? '<div class="empty"><div class="big">🛠️</div><b>Chwilowa przerwa techniczna</b><br>Pracujemy nad stroną. Oferty wrócą w ciągu kilku dni, zajrzyj do nas niedługo.</div>'
+        : '<div class="empty"><div class="big">⚠️</div>Nie udało się wczytać ofert. Odśwież stronę za chwilę.</div>';
     });
   }
 
