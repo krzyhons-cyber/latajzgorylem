@@ -459,6 +459,9 @@
     "a.btn[rel~=sponsored],a.btn.ghost[rel~=sponsored]{background:var(--accent);color:var(--accent-ink);border-color:transparent}a.btn[rel~=sponsored]:hover{filter:brightness(1.05)}",
     ".xsell-body span{align-self:flex-start;margin-top:6px;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:12.5px;padding:6px 12px;border-radius:999px}",
     ".hi-section{margin:26px 0 8px;scroll-margin-top:84px}.hi-section h2{font-size:24px;margin-bottom:12px}.hi-section h2 small{font-size:15px;font-weight:700;opacity:.9;margin-left:6px}.hi-list{display:flex;flex-direction:column;gap:16px}",
+    ".bb-picks{display:flex;flex-direction:column;gap:10px;margin:10px 0}.bb-pick{display:block;text-decoration:none;color:#0b1b33;background:#fff;border:2px solid #ffb02e;border-radius:16px;overflow:hidden;box-shadow:0 6px 18px rgba(255,122,0,.28);transition:transform .15s}.bb-pick:hover{transform:translateY(-2px)}",
+    ".bb-pick img{width:100%;height:210px;object-fit:cover;object-position:top;display:block;background:#eef2f7}.bb-t{display:flex;flex-direction:column;gap:3px;padding:10px 12px 4px}.bb-name{font-size:17px;line-height:1.2}.bb-stars{color:#f59e0b;letter-spacing:2px;font-size:14px}.bb-price{font-size:24px;font-weight:900}.bb-price small{font-size:12px;font-weight:700;color:#64748b}",
+    ".bb-go{display:block;margin:6px 10px 10px;padding:12px 10px;border-radius:12px;background:#ffb02e;color:#0b1b33;font-weight:900;font-size:16px;text-align:center;animation:hiPulse 2.2s ease-in-out infinite}.bb-pick:not(.big).ph{display:grid;grid-template-columns:86px 1fr}.bb-pick:not(.big).ph img{height:100%;min-height:86px;grid-row:1/3}.bb-pick:not(.big) .bb-go{margin:0 10px 10px;font-size:14px;padding:9px 6px}.bb-pick:not(.big) .bb-t{padding-top:8px}.bb-pick:not(.big) .bb-name{font-size:15px}.bb-pick:not(.big) .bb-price{font-size:19px}",
     ".hi-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.hi-chip{border:2px solid #ffb02e;background:#fff;color:#0b1b33;border-radius:999px;padding:7px 15px;font-weight:800;font-size:14px;cursor:pointer}.hi-chip.on{background:#ffb02e}.hi-gh{font-size:19px;margin:18px 0 10px}.hi-gh small{font-weight:500;opacity:.7}.hi-group[hidden]{display:none}",
     ".hi-card{background:#fff;color:#0b1b33;border:2px solid #ffb02e;border-radius:18px;padding:14px;box-shadow:0 6px 20px rgba(11,27,51,.22)}.hi-main{display:flex;gap:16px;align-items:center;flex-wrap:wrap}",
     ".hi-photo{width:100%;height:auto;max-height:640px;object-fit:contain;background:#eef2f7;border:1px solid #dbe3ee;border-radius:14px;display:block}.hi-photo-link{display:block;min-width:0}.hi-body{min-width:0;display:flex;flex-direction:column;gap:6px}",
@@ -2236,14 +2239,15 @@
           (pct > 0 ? '<div class="badge discount" style="position:static;display:inline-block;margin-bottom:8px">-' + pct + "% taniej</div>" : "") +
           (pct > 0 ? '<div class="price-was mono">' + formatPrice(offer.originalPrice, offer.currency) + "</div>" : "") +
           bigPriceHtml(offer) +
-          priceBreakdownHtml(offer) +
+          (offer.category === "holidays" && holidayItems(offer).length ? "" : priceBreakdownHtml(offer)) +
           (offer.createdAt ? '<div class="added-box">🕒 Oferta dodana: <b>' + escapeHtml(addedLong(offer.createdAt)) + '</b><small>Cena obowiązywała w momencie publikacji — mogła się zmienić. Sprawdź aktualną cenę u partnera.</small></div>' : "") +
-          getOfferLinks(offer).filter(function (l, idx) { if (idx > 0 && l.auto && offer.category === "holidays" && holidayItems(offer).length) return false; return idx === 0 || !l.auto || !pricingUsedUrls(offer)[l.url]; }).map(function (l, idx) {
+          (offer.category === "holidays" && holidayItems(offer).length ? holidayBuyPicksHtml(offer) : "") +
+          (offer.category === "holidays" && holidayItems(offer).length ? [] : getOfferLinks(offer).filter(function (l, idx) { return idx === 0 || !l.auto || !pricingUsedUrls(offer)[l.url]; })).map(function (l, idx) {
             var t = LINK_TYPES[l.type];
             return '<a class="btn ' + (idx === 0 ? "primary" : "ghost") + ' block' + (offer.category === "holidays" ? " cta-xl" : "") + '" target="_blank" rel="noopener sponsored" href="' + escapeHtml(l.url) + '">' +
               t.icon + " " + escapeHtml(l.label || t.cta) + " →</a>";
           }).join("") +
-          (holidayItems(offer).length && offer.category === "holidays" ? '<button type="button" class="more-hotels" id="moreHotelsBtn">⬇ Więcej hoteli i terminów: ' + holidayItems(offer).length + " ofert poniżej</button>" : "") +
+          (holidayItems(offer).length && offer.category === "holidays" ? '<button type="button" class="more-hotels" id="moreHotelsBtn">⬇ Zobacz wszystkie oferty (' + holidayItems(offer).length + ")</button>" : "") +
           (offer.category === "holidays" ? '<div class="aff-note">🔗 Przycisk prowadzi do strony oferty przez link afiliacyjny — możemy otrzymać prowizję, bez dodatkowych kosztów dla Ciebie. Cena i dostępność zgodnie z ofertą partnera; sprawdź aktualne warunki przed rezerwacją.</div>' : "") +
           '<div class="row"><span>Partner</span><span>' + escapeHtml(offer.provider || "—") + "</span></div>" +
           '<div class="row"><span>Kierunek</span><span>' + escapeHtml(offer.destination || "—") + "</span></div>" +
@@ -2321,6 +2325,27 @@
       return [x.hotel, x.stars ? x.stars + "★" : "", x.board && HOLIDAY_BOARDS[x.board] ? HOLIDAY_BOARDS[x.board] : "", x.nights ? x.nights + " nocy" : "", x.when, partyKey(x) ? "skład " + partyKey(x) : "", typeof x.total === "number" ? x.total + " zł za całość" : "", typeof x.price === "number" ? x.price + " zł/os." : ""].filter(Boolean).join(" ");
     }).join("; ");
   }
+  // Prawy panel wczasów: miniatury ofert (zrzut + hotel + cena) zamiast listy linków
+  function holidayBuyPicksHtml(o) {
+    var items = holidayItems(o); if (!items.length) return "";
+    var mainUrl = (getOfferLinks(o)[0] || {}).url || "";
+    var cost = function (x) { return typeof x.total === "number" ? x.total : (typeof x.price === "number" ? x.price : 1e12); };
+    var list = items.slice().sort(function (a, b) { return (a.image ? 0 : 1) - (b.image ? 0 : 1) || cost(a) - cost(b); }).slice(0, 3);
+    var pr = function (x) {
+      var k = partyKey(x);
+      if (typeof x.total === "number" && k) return escapeHtml(formatPrice(x.total, o.currency)) + " <small>razem " + escapeHtml(k.replace("+0", "") === "2" ? "za 2 os." : k) + "</small>";
+      return typeof x.price === "number" ? "<small>od</small> " + escapeHtml(formatPrice(x.price, o.currency)) + " <small>/ os.</small>" : "";
+    };
+    return '<div class="bb-picks">' + list.map(function (x, i) {
+      var href = tdConvert(x.url || mainUrl) || x.url || mainUrl; if (!href) return "";
+      var a = '<a class="bb-pick' + (i === 0 ? " big" : "") + (x.image ? " ph" : "") + '" target="_blank" rel="noopener sponsored" href="' + escapeHtml(href) + '">';
+      return a + (x.image ? '<img src="' + escapeHtml(x.image) + '" alt="' + escapeHtml(x.hotel || "") + '" loading="lazy">' : "") +
+        '<span class="bb-t"><b class="bb-name">' + escapeHtml(x.hotel || "Oferta") + "</b>" +
+        (x.stars ? '<span class="bb-stars">' + starsText(x.stars) + "</span>" : "") +
+        (pr(x) ? '<span class="bb-price mono">' + pr(x) + "</span>" : "") + "</span>" +
+        '<span class="bb-go">👉 Sprawdź szczegóły i rezerwuj →</span></a>';
+    }).join("") + "</div>";
+  }
   function holidayItemCardHtml(x, o, mainUrl) {
     var url = x.url || mainUrl, meta = [], k = partyKey(x), tot = typeof x.total === "number" ? x.total : null;
     if (x.resort) meta.push("📍 " + x.resort);
@@ -2377,7 +2402,7 @@
     Array.prototype.forEach.call(sec.querySelectorAll(".hi-group"), function (b) { b.hidden = !(g === "all" || b.getAttribute("data-hg") === g); });
   });
   function holidayBoxHtml(o) {
-    var h = o.holiday; if (!h || o.category !== "holidays") return "";
+    var h = o.holiday; if (!h || o.category !== "holidays" || !h.agency) return "";
     var rows = [], n = holidayNights(o);
     if (h.agency) rows.push(["🏢 Oferta", h.agency]);
     if (h.hotel) rows.push(["🏨 Hotel", h.hotel + (h.stars ? "  " + starsText(h.stars) : "")]);
