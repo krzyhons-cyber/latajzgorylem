@@ -461,13 +461,14 @@
     ".hi-section{margin:26px 0 8px;scroll-margin-top:84px}.hi-section h2{font-size:24px;margin-bottom:12px}.hi-section h2 small{font-size:15px;font-weight:700;opacity:.9;margin-left:6px}.hi-list{display:flex;flex-direction:column;gap:16px}",
     ".hi-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.hi-chip{border:2px solid #ffb02e;background:#fff;color:#0b1b33;border-radius:999px;padding:7px 15px;font-weight:800;font-size:14px;cursor:pointer}.hi-chip.on{background:#ffb02e}.hi-gh{font-size:19px;margin:18px 0 10px}.hi-gh small{font-weight:500;opacity:.7}.hi-group[hidden]{display:none}",
     ".hi-card{background:#fff;color:#0b1b33;border:2px solid #ffb02e;border-radius:18px;padding:14px;box-shadow:0 6px 20px rgba(11,27,51,.22)}.hi-main{display:flex;gap:16px;align-items:center;flex-wrap:wrap}",
-    ".hi-photo{width:260px;height:auto;max-height:300px;object-fit:contain;background:#eef2f7;border:1px solid #dbe3ee;border-radius:14px;flex:0 0 auto;align-self:flex-start}.hi-body{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:6px}",
+    ".hi-photo{width:100%;height:auto;max-height:640px;object-fit:contain;background:#eef2f7;border:1px solid #dbe3ee;border-radius:14px;display:block}.hi-photo-link{display:block;min-width:0}.hi-body{min-width:0;display:flex;flex-direction:column;gap:6px}",
+    ".hi-side{display:flex;flex-direction:column;gap:12px;min-width:0}.hi-side .hi-price{margin-left:0;text-align:left;font-size:34px;white-space:normal}.hi-side .hi-cta{margin-top:4px}.hi-card.hp{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;align-items:start}.hi-card.hp .hi-side{position:sticky;top:90px}@media (max-width:860px){.hi-card.hp{grid-template-columns:1fr;gap:14px}.hi-card.hp .hi-side{position:static}}",
     ".hi-name{font-weight:900;font-size:24px;line-height:1.15}.hi-stars{color:#f59e0b;font-size:20px;letter-spacing:2px}.hi-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:#334155;font-weight:600}.hi-note{font-size:13.5px;color:#64748b}",
     ".hi-price{font-weight:900;font-size:30px;white-space:nowrap;margin-left:auto;text-align:right}.hi-price small{font-weight:700;font-size:13px;color:#64748b}",
     ".hi-cta{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;margin-top:14px;min-height:68px;padding:12px 18px;border-radius:16px;text-align:center;text-decoration:none;box-shadow:0 8px 22px rgba(255,122,0,.45);animation:hiPulse 2.2s ease-in-out infinite}",
     ".hi-cta span{font-size:19px;font-weight:900;line-height:1.2}.hi-cta b{font-size:14px;font-weight:700;opacity:.9}.hi-cta:hover{filter:brightness(1.07);transform:translateY(-1px)}",
     "@keyframes hiPulse{0%,100%{box-shadow:0 8px 22px rgba(255,122,0,.45)}50%{box-shadow:0 8px 30px rgba(255,122,0,.85)}}@media (prefers-reduced-motion:reduce){.hi-cta{animation:none}}",
-    "@media (max-width:560px){.hi-photo{width:100%;height:auto;max-height:420px}.hi-name{font-size:21px}.hi-price{margin-left:0;text-align:left;font-size:27px}.hi-cta span{font-size:17px}}",
+    "@media (max-width:560px){.hi-photo{max-height:480px}.hi-name{font-size:21px}.hi-price{margin-left:0;text-align:left;font-size:27px}.hi-cta span{font-size:17px}}",
     ".more-hotels{display:block;width:100%;cursor:pointer;font:inherit;margin:8px 0 0;padding:11px 14px;border:2px solid #ffb02e;border-radius:12px;background:#fff7e6;color:#9a4a00;font-weight:800;text-align:center;text-decoration:none}",
     ".btn.cta-xl{min-height:60px;font-size:18px;font-weight:900;border-radius:14px;box-shadow:0 8px 20px rgba(255,122,0,.4)}",
     ".hi-admin{margin-top:10px;border-top:2px dashed #7dd3fc;padding-top:10px}.hi-admin small{font-weight:500;color:var(--ink-dim)}.hi-ai{background:#fff;border:1px solid #bae6fd;border-radius:10px;padding:9px 11px;margin-bottom:10px}.hi-ai-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}",
@@ -2237,7 +2238,7 @@
           bigPriceHtml(offer) +
           priceBreakdownHtml(offer) +
           (offer.createdAt ? '<div class="added-box">🕒 Oferta dodana: <b>' + escapeHtml(addedLong(offer.createdAt)) + '</b><small>Cena obowiązywała w momencie publikacji — mogła się zmienić. Sprawdź aktualną cenę u partnera.</small></div>' : "") +
-          getOfferLinks(offer).filter(function (l, idx) { return idx === 0 || !l.auto || !pricingUsedUrls(offer)[l.url]; }).map(function (l, idx) {
+          getOfferLinks(offer).filter(function (l, idx) { if (idx > 0 && l.auto && offer.category === "holidays" && holidayItems(offer).length) return false; return idx === 0 || !l.auto || !pricingUsedUrls(offer)[l.url]; }).map(function (l, idx) {
             var t = LINK_TYPES[l.type];
             return '<a class="btn ' + (idx === 0 ? "primary" : "ghost") + ' block' + (offer.category === "holidays" ? " cta-xl" : "") + '" target="_blank" rel="noopener sponsored" href="' + escapeHtml(l.url) + '">' +
               t.icon + " " + escapeHtml(l.label || t.cta) + " →</a>";
@@ -2334,16 +2335,18 @@
     } else if (typeof x.price === "number") {
       priceHtml = '<div class="hi-price mono"><small>od</small> ' + escapeHtml(formatPrice(x.price, o.currency)) + "<small> / os.</small></div>";
     }
-    return '<div class="hi-card">' +
-      '<div class="hi-main">' +
-        (x.image ? '<img class="hi-photo" loading="lazy" src="' + escapeHtml(x.image) + '" alt="' + escapeHtml(x.hotel || "") + '">' : "") +
+    var href = url ? (tdConvert(url) || url) : "";
+    var photo = x.image ? (href ? '<a class="hi-photo-link" target="_blank" rel="noopener sponsored" href="' + escapeHtml(href) + '" aria-label="Zobacz ofertę: ' + escapeHtml(x.hotel || "") + '">' : '<span class="hi-photo-link">') +
+      '<img class="hi-photo" loading="lazy" src="' + escapeHtml(x.image) + '" alt="' + escapeHtml(x.hotel || "") + '">' + (href ? "</a>" : "</span>") : "";
+    return '<div class="hi-card' + (x.image ? " hp" : "") + '">' + photo +
+      '<div class="hi-side">' +
         '<div class="hi-body"><div class="hi-name">' + escapeHtml(x.hotel || "Oferta") + "</div>" +
         (x.stars ? '<div class="hi-stars">' + starsText(x.stars) + "</div>" : "") +
         (meta.length ? '<div class="hi-meta">' + meta.map(function (m) { return "<span>" + escapeHtml(m) + "</span>"; }).join("") + "</div>" : "") +
         (x.note ? '<div class="hi-note">' + escapeHtml(x.note) + "</div>" : "") + "</div>" +
         priceHtml +
-      "</div>" +
-      (url ? '<a class="btn primary hi-cta" target="_blank" rel="noopener sponsored" href="' + escapeHtml(tdConvert(url) || url) + '"><span>👉 Zobacz szczegóły i kup wycieczkę</span><b>' + escapeHtml(x.hotel || "") + " →</b></a>" : "") + "</div>";
+        (href ? '<a class="btn primary hi-cta" target="_blank" rel="noopener sponsored" href="' + escapeHtml(href) + '"><span>👉 Sprawdź ofertę i rezerwuj</span><b>Aktualna cena i dostępność u partnera →</b></a>' : "") +
+      "</div></div>";
   }
   function holidayItemsHtml(o) {
     var items = holidayItems(o); if (!items.length || o.category !== "holidays") return "";
