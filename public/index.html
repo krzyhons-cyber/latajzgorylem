@@ -122,7 +122,7 @@
     flights: "Loty",
     hotels: "Noclegi",
     packages: "Wycieczki",
-    holidays: "Wczasy z biura",
+    holidays: "Wczasy",
     carRental: "Wynajem auta",
     attractions: "Atrakcje"
   };
@@ -459,6 +459,7 @@
     "a.btn[rel~=sponsored],a.btn.ghost[rel~=sponsored]{background:var(--accent);color:var(--accent-ink);border-color:transparent}a.btn[rel~=sponsored]:hover{filter:brightness(1.05)}",
     ".xsell-body span{align-self:flex-start;margin-top:6px;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:12.5px;padding:6px 12px;border-radius:999px}",
     ".hi-section{margin:26px 0 8px;scroll-margin-top:84px}.hi-section h2{font-size:24px;margin-bottom:12px}.hi-section h2 small{font-size:15px;font-weight:700;opacity:.9;margin-left:6px}.hi-list{display:flex;flex-direction:column;gap:16px}",
+    ".hi-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.hi-chip{border:2px solid #ffb02e;background:#fff;color:#0b1b33;border-radius:999px;padding:7px 15px;font-weight:800;font-size:14px;cursor:pointer}.hi-chip.on{background:#ffb02e}.hi-gh{font-size:19px;margin:18px 0 10px}.hi-gh small{font-weight:500;opacity:.7}.hi-group[hidden]{display:none}",
     ".hi-card{background:#fff;color:#0b1b33;border:2px solid #ffb02e;border-radius:18px;padding:14px;box-shadow:0 6px 20px rgba(11,27,51,.22)}.hi-main{display:flex;gap:16px;align-items:center;flex-wrap:wrap}",
     ".hi-photo{width:260px;height:auto;max-height:300px;object-fit:contain;background:#eef2f7;border:1px solid #dbe3ee;border-radius:14px;flex:0 0 auto;align-self:flex-start}.hi-body{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:6px}",
     ".hi-name{font-weight:900;font-size:24px;line-height:1.15}.hi-stars{color:#f59e0b;font-size:20px;letter-spacing:2px}.hi-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:#334155;font-weight:600}.hi-note{font-size:13.5px;color:#64748b}",
@@ -2079,6 +2080,7 @@
             (pct > 0 ? '<span class="price-was mono">' + formatPrice(offer.originalPrice, offer.currency) + "</span>" : "") +
             '<span class="price-now mono' + (isPersonPrice(offer) ? " pp-card" : "") + '">' + formatPrice(offer.currentPrice, offer.currency) + priceUnitHtml(offer) + "</span>" +
           "</div>" +
+          (offer.category === "holidays" && holidayPartyKeys(offer).filter(function (k) { return /\+[1-9]/.test(k); }).length ? '<div class="added">👨‍👩‍👧 Dla rodzin: ' + escapeHtml(holidayPartyKeys(offer).filter(function (k) { return /\+[1-9]/.test(k); }).join(" · ")) + "</div>" : "") +
           (tripShort(offer) ? '<div class="added">🗓 ' + escapeHtml(tripShort(offer)) + "</div>" : "") +
           pricingLineHtml(offer) +
           ((offer.terms || []).length && offerTerms(offer, true).length > 1 ? '<div class="added">📅 ' + pluralTerms(offerTerms(offer, true).length) + " do wyboru</div>" : "") +
@@ -2241,7 +2243,7 @@
               t.icon + " " + escapeHtml(l.label || t.cta) + " →</a>";
           }).join("") +
           (holidayItems(offer).length && offer.category === "holidays" ? '<button type="button" class="more-hotels" id="moreHotelsBtn">⬇ Więcej hoteli i terminów: ' + holidayItems(offer).length + " ofert poniżej</button>" : "") +
-          (offer.category === "holidays" ? '<div class="aff-note">🔗 To oferta biura podróży. Przycisk prowadzi do strony biura przez link afiliacyjny — możemy otrzymać prowizję, bez dodatkowych kosztów dla Ciebie. Cena i dostępność zgodnie z biurem; sprawdź aktualne warunki przed rezerwacją.</div>' : "") +
+          (offer.category === "holidays" ? '<div class="aff-note">🔗 Przycisk prowadzi do strony oferty przez link afiliacyjny — możemy otrzymać prowizję, bez dodatkowych kosztów dla Ciebie. Cena i dostępność zgodnie z ofertą partnera; sprawdź aktualne warunki przed rezerwacją.</div>' : "") +
           '<div class="row"><span>Partner</span><span>' + escapeHtml(offer.provider || "—") + "</span></div>" +
           '<div class="row"><span>Kierunek</span><span>' + escapeHtml(offer.destination || "—") + "</span></div>" +
           (offer.createdAt ? '<div class="row"><span>Dodano</span><span class="mono">' + escapeHtml(addedShort(offer.createdAt)) + "</span></div>" : "") +
@@ -2279,7 +2281,7 @@
   }
   function holidayFactsText(h, o) {
     h = h || {}; var parts = [];
-    if (h.agency) parts.push("biuro podróży " + h.agency);
+    if (h.agency) parts.push("oferta: " + h.agency);
     if (h.hotel) parts.push("hotel " + h.hotel + (h.stars ? " " + h.stars + "★" : ""));
     if (h.board && HOLIDAY_BOARDS[h.board]) parts.push(HOLIDAY_BOARDS[h.board]);
     var n = holidayNights({ holiday: h, dateFrom: o && o.dateFrom, dateTo: o && o.dateTo }); if (n) parts.push(n + " nocy");
@@ -2287,47 +2289,94 @@
     var inc = []; if (h.flight) inc.push("przelot"); if (h.transfer) inc.push("transfer"); if (h.baggage) inc.push("bagaż"); if (inc.length) parts.push("w cenie: " + inc.join(", "));
     var hit = holidayItems({ holiday: h }), li = holidayItemsFacts(hit);
     if (li) parts.push("pod główną ofertą na stronie jest lista " + hit.length + " innych hoteli i terminów (" + li + ")");
-    return parts.length ? "Wczasy z biura podróży — " + parts.join("; ") : "";
+    return parts.length ? "Wczasy — " + parts.join("; ") : "";
   }
   // Lista ofert w jednym ogłoszeniu (np. „Kenia od 3000 zł” + 5–10 hoteli pod spodem)
+  // Skład uczestników (dorośli + dzieci) – do grupowania ofert 2 os. / 2+1 / 2+2 / 2+3
+  function partyKey(x) {
+    var a = parseInt(x && x.adults, 10) || 0, c = parseInt(x && x.children, 10) || 0;
+    return a > 0 ? a + "+" + c : "";
+  }
+  function partyLabel(k) {
+    if (!k) return "Pozostałe oferty";
+    var m = /^(\d+)\+(\d+)$/.exec(k), a = +m[1], c = +m[2];
+    var ad = a === 1 ? "1 dorosły" : (a >= 2 && a <= 4 ? a + " dorosłych" : a + " dorosłych");
+    if (!c) return (a === 2 ? "👫 2 osoby dorosłe" : "👤 " + ad);
+    return "👨‍👩‍👧 " + k + " · " + ad + " i " + (c === 1 ? "1 dziecko" : c + " dzieci");
+  }
+  function partyChipLabel(k) { if (!k) return "Pozostałe"; var m = /^(\d+)\+(\d+)$/.exec(k); return +m[2] ? k : (+m[1] === 2 ? "2 os." : m[1] + " os."); }
+  function partyRank(k) { if (!k) return 999; var m = /^(\d+)\+(\d+)$/.exec(k); return +m[2] * 10 + (+m[1]); }
+  function holidayPartyKeys(o) {
+    var seen = {}, keys = [];
+    holidayItems(o).forEach(function (x) { var k = partyKey(x); if (k && !seen[k]) { seen[k] = 1; keys.push(k); } });
+    return keys.sort(function (a, b) { return partyRank(a) - partyRank(b); });
+  }
   function holidayItems(o) {
     var it = o && o.holiday && o.holiday.items;
     return Array.isArray(it) ? it.filter(function (x) { return x && (x.hotel || x.url || typeof x.price === "number"); }) : [];
   }
   function holidayItemsFacts(items) {
     return items.slice(0, 10).map(function (x) {
-      return [x.hotel, x.stars ? x.stars + "★" : "", x.board && HOLIDAY_BOARDS[x.board] ? HOLIDAY_BOARDS[x.board] : "", x.nights ? x.nights + " nocy" : "", x.when, typeof x.price === "number" ? x.price + " zł/os." : ""].filter(Boolean).join(" ");
+      return [x.hotel, x.stars ? x.stars + "★" : "", x.board && HOLIDAY_BOARDS[x.board] ? HOLIDAY_BOARDS[x.board] : "", x.nights ? x.nights + " nocy" : "", x.when, partyKey(x) ? "skład " + partyKey(x) : "", typeof x.total === "number" ? x.total + " zł za całość" : "", typeof x.price === "number" ? x.price + " zł/os." : ""].filter(Boolean).join(" ");
     }).join("; ");
+  }
+  function holidayItemCardHtml(x, o, mainUrl) {
+    var url = x.url || mainUrl, meta = [], k = partyKey(x), tot = typeof x.total === "number" ? x.total : null;
+    if (x.resort) meta.push("📍 " + x.resort);
+    if (x.board && HOLIDAY_BOARDS[x.board]) meta.push("🍽️ " + HOLIDAY_BOARDS[x.board]);
+    if (x.nights) meta.push("🌙 " + x.nights + " " + (x.nights === 1 ? "noc" : "nocy"));
+    if (x.when) meta.push("📅 " + x.when);
+    if (x.from) meta.push("🛫 " + x.from);
+    var priceHtml = "";
+    if (tot !== null && k) {
+      var pp = typeof x.price === "number" ? x.price : Math.round(tot / ((parseInt(x.adults, 10) || 0) + (parseInt(x.children, 10) || 0) || 1));
+      priceHtml = '<div class="hi-price mono"><small>' + escapeHtml(k.replace("+0", "") === "2" ? "razem za 2 os." : "razem za " + k) + '</small> ' + escapeHtml(formatPrice(tot, o.currency)) + "<small> ≈ " + escapeHtml(formatPrice(pp, o.currency)) + " / os.</small></div>";
+    } else if (typeof x.price === "number") {
+      priceHtml = '<div class="hi-price mono"><small>od</small> ' + escapeHtml(formatPrice(x.price, o.currency)) + "<small> / os.</small></div>";
+    }
+    return '<div class="hi-card">' +
+      '<div class="hi-main">' +
+        (x.image ? '<img class="hi-photo" loading="lazy" src="' + escapeHtml(x.image) + '" alt="' + escapeHtml(x.hotel || "") + '">' : "") +
+        '<div class="hi-body"><div class="hi-name">' + escapeHtml(x.hotel || "Oferta") + "</div>" +
+        (x.stars ? '<div class="hi-stars">' + starsText(x.stars) + "</div>" : "") +
+        (meta.length ? '<div class="hi-meta">' + meta.map(function (m) { return "<span>" + escapeHtml(m) + "</span>"; }).join("") + "</div>" : "") +
+        (x.note ? '<div class="hi-note">' + escapeHtml(x.note) + "</div>" : "") + "</div>" +
+        priceHtml +
+      "</div>" +
+      (url ? '<a class="btn primary hi-cta" target="_blank" rel="noopener sponsored" href="' + escapeHtml(tdConvert(url) || url) + '"><span>👉 Zobacz szczegóły i kup wycieczkę</span><b>' + escapeHtml(x.hotel || "") + " →</b></a>" : "") + "</div>";
   }
   function holidayItemsHtml(o) {
     var items = holidayItems(o); if (!items.length || o.category !== "holidays") return "";
     var mainUrl = (getOfferLinks(o)[0] || {}).url || "";
-    var prices = items.map(function (x) { return typeof x.price === "number" ? x.price : null; }).filter(function (v) { return v !== null; });
-    var low = prices.length ? Math.min.apply(null, prices) : null;
-    return '<div class="hi-section" id="inne-hotele"><h2>🏨 Inne hotele i terminy (' + items.length + ")" + (low !== null ? ' <small>od ' + escapeHtml(formatPrice(low, o.currency)) + "</small>" : "") + "</h2>" +
-      '<div class="hi-list">' + items.map(function (x) {
-        var url = x.url || mainUrl, meta = [];
-        if (x.resort) meta.push("📍 " + x.resort);
-        if (x.board && HOLIDAY_BOARDS[x.board]) meta.push("🍽️ " + HOLIDAY_BOARDS[x.board]);
-        if (x.nights) meta.push("🌙 " + x.nights + " " + (x.nights === 1 ? "noc" : "nocy"));
-        if (x.when) meta.push("📅 " + x.when);
-        if (x.from) meta.push("🛫 " + x.from);
-        return '<div class="hi-card">' +
-          '<div class="hi-main">' +
-            (x.image ? '<img class="hi-photo" loading="lazy" src="' + escapeHtml(x.image) + '" alt="' + escapeHtml(x.hotel || "") + '">' : "") +
-            '<div class="hi-body"><div class="hi-name">' + escapeHtml(x.hotel || "Oferta") + "</div>" +
-            (x.stars ? '<div class="hi-stars">' + starsText(x.stars) + "</div>" : "") +
-            (meta.length ? '<div class="hi-meta">' + meta.map(function (m) { return "<span>" + escapeHtml(m) + "</span>"; }).join("") + "</div>" : "") +
-            (x.note ? '<div class="hi-note">' + escapeHtml(x.note) + "</div>" : "") + "</div>" +
-            (typeof x.price === "number" ? '<div class="hi-price mono"><small>od</small> ' + escapeHtml(formatPrice(x.price, o.currency)) + "<small> / os.</small></div>" : "") +
-          "</div>" +
-          (url ? '<a class="btn primary hi-cta" target="_blank" rel="noopener sponsored" href="' + escapeHtml(tdConvert(url) || url) + '"><span>👉 Zobacz szczegóły i kup wycieczkę</span><b>' + escapeHtml(x.hotel || "") + " →</b></a>" : "") + "</div>";
-      }).join("") + "</div></div>";
+    var keys = holidayPartyKeys(o);
+    if (!keys.length) { // stary układ – bez podziału na składy
+      var prices = items.map(function (x) { return typeof x.price === "number" ? x.price : null; }).filter(function (v) { return v !== null; });
+      var low = prices.length ? Math.min.apply(null, prices) : null;
+      return '<div class="hi-section" id="inne-hotele"><h2>🏨 Inne hotele i terminy (' + items.length + ")" + (low !== null ? ' <small>od ' + escapeHtml(formatPrice(low, o.currency)) + "</small>" : "") + "</h2>" +
+        '<div class="hi-list">' + items.map(function (x) { return holidayItemCardHtml(x, o, mainUrl); }).join("") + "</div></div>";
+    }
+    var groups = keys.slice(); if (items.some(function (x) { return !partyKey(x); })) groups.push("");
+    var cost = function (x) { return typeof x.total === "number" ? x.total : (typeof x.price === "number" ? x.price : 1e12); };
+    return '<div class="hi-section hi-grouped" id="inne-hotele"><h2>🏨 Hotele i ceny według składu (' + items.length + ")</h2>" +
+      (groups.length > 1 ? '<div class="hi-chips" role="tablist"><button type="button" class="hi-chip on" data-hg="all">Wszystkie</button>' +
+        groups.map(function (k) { return '<button type="button" class="hi-chip" data-hg="' + escapeHtml(k || "other") + '">' + escapeHtml(partyChipLabel(k)) + "</button>"; }).join("") + "</div>" : "") +
+      groups.map(function (k) {
+        var list = items.filter(function (x) { return partyKey(x) === k; }).sort(function (a, b) { return cost(a) - cost(b); });
+        return '<div class="hi-group" data-hg="' + escapeHtml(k || "other") + '"><h3 class="hi-gh">' + escapeHtml(partyLabel(k)) + " <small>(" + list.length + ')</small></h3><div class="hi-list">' +
+          list.map(function (x) { return holidayItemCardHtml(x, o, mainUrl); }).join("") + "</div></div>";
+      }).join("") + "</div>";
   }
+  document.addEventListener("click", function (ev) {
+    var c = ev.target && ev.target.closest ? ev.target.closest(".hi-chip") : null;
+    if (!c) return;
+    var sec = c.closest(".hi-section"), g = c.getAttribute("data-hg");
+    Array.prototype.forEach.call(sec.querySelectorAll(".hi-chip"), function (b) { b.classList.toggle("on", b === c); });
+    Array.prototype.forEach.call(sec.querySelectorAll(".hi-group"), function (b) { b.hidden = !(g === "all" || b.getAttribute("data-hg") === g); });
+  });
   function holidayBoxHtml(o) {
     var h = o.holiday; if (!h || o.category !== "holidays") return "";
     var rows = [], n = holidayNights(o);
-    if (h.agency) rows.push(["🏢 Biuro podróży", h.agency]);
+    if (h.agency) rows.push(["🏢 Oferta", h.agency]);
     if (h.hotel) rows.push(["🏨 Hotel", h.hotel + (h.stars ? "  " + starsText(h.stars) : "")]);
     else if (h.stars) rows.push(["⭐ Standard", starsText(h.stars)]);
     if (h.board && HOLIDAY_BOARDS[h.board]) rows.push(["🍽️ Wyżywienie", HOLIDAY_BOARDS[h.board]]);
@@ -2336,7 +2385,7 @@
     var inc = []; if (h.flight) inc.push("✈️ przelot"); if (h.transfer) inc.push("🚌 transfer"); if (h.baggage) inc.push("🧳 bagaż");
     if (inc.length) rows.push(["✅ W cenie", inc.join(" · ")]);
     if (!rows.length) return "";
-    return '<div class="holiday-card"><div class="holiday-head">🏖️ Oferta biura podróży' + (h.agency ? " · " + escapeHtml(h.agency) : "") + "</div>" +
+    return '<div class="holiday-card"><div class="holiday-head">🏖️ Szczegóły oferty' + (h.agency ? " · " + escapeHtml(h.agency) : "") + "</div>" +
       rows.map(function (r) { return '<div class="holiday-row"><span>' + escapeHtml(r[0]) + "</span><b>" + escapeHtml(r[1]) + "</b></div>"; }).join("") + "</div>";
   }
   function emptyDraft() {
@@ -2764,6 +2813,11 @@
     }).join("");
   }
 
+  var PARTY_OPTIONS = ["2+0", "2+1", "2+2", "2+3", "1+1", "1+2", "3+0", "3+1", "3+2", "4+0"];
+  function partyOptionsHtml(sel) {
+    var opts = PARTY_OPTIONS.slice(); if (sel && opts.indexOf(sel) < 0) opts.push(sel);
+    return '<option value="">Skład: bez podziału</option>' + opts.map(function (k) { return '<option value="' + k + '"' + (k === sel ? " selected" : "") + ">" + escapeHtml(k === "2+0" ? "2 osoby dorosłe" : partyLabel(k).replace(/^\S+\s/, "")) + "</option>"; }).join("");
+  }
   function holidayItemRowHtml(x) {
     x = x || {};
     var ai = x._ai ? " ai" : "";
@@ -2777,6 +2831,8 @@
         '<input class="hi-nights" type="number" min="1" max="60" aria-label="Noce" placeholder="Noce" value="' + escapeHtml(x.nights || "") + '">' +
         '<input class="hi-from" aria-label="Wylot z" placeholder="Wylot z" value="' + escapeHtml(x.from || "") + '">' +
         '<input class="hi-when" aria-label="Termin" placeholder="Termin, np. 12–19.01.2027" value="' + escapeHtml(x.when || "") + '">' +
+        '<select class="hi-party" aria-label="Skład">' + partyOptionsHtml(partyKey(x)) + "</select>" +
+        '<input class="hi-total" type="number" min="0" step="1" aria-label="Cena za całość" placeholder="Cena RAZEM za skład (zł)" value="' + (typeof x.total === "number" ? x.total : "") + '">' +
         '<input class="hi-price" type="number" min="0" step="1" aria-label="Cena za osobę" placeholder="Cena za os. (zł)" value="' + (typeof x.price === "number" ? x.price : "") + '">' +
         '<input class="hi-url" type="url" aria-label="Link do oferty" placeholder="Link do oferty (https://…)" value="' + escapeHtml(x.url || "") + '">' +
         '<input class="hi-note" aria-label="Uwaga" placeholder="Uwaga (opcjonalnie)" value="' + escapeHtml(x.note || "") + '">' +
@@ -2789,11 +2845,11 @@
     var h = draft.holiday || {};
     var chk = function (id, v, label) { return '<label class="h-check"><input type="checkbox" id="' + id + '"' + (v ? " checked" : "") + "> " + label + "</label>"; };
     return '<div id="holidayBox" class="holiday-admin"' + (draft.category === "holidays" ? "" : " hidden") + ">" +
-      '<div class="holiday-admin-head">🏖️ Wczasy z biura podróży</div>' +
-      '<div class="aff-box"><b>🔗 Pamiętaj: to oferty afiliacyjne.</b> Wklej zwykły link do oferty biura (np. z tui.pl) w sekcji „Linki afiliacyjne” — strona zamieni go na Twój link Tradedoubler, jeśli biuro jest dodane w Ustawieniach. Przy ofercie odwiedzający zobaczą informację, że link jest afiliacyjny.' +
+      '<div class="holiday-admin-head">🏖️ Wczasy</div>' +
+      '<div class="aff-box"><b>🔗 Pamiętaj: to oferty afiliacyjne.</b> Wklej zwykły link do oferty biura (np. z tui.pl lub esky.pl) w sekcji „Linki afiliacyjne” — strona zamieni go na Twój link Tradedoubler, jeśli biuro jest dodane w Ustawieniach. Przy ofercie odwiedzający zobaczą informację, że link jest afiliacyjny.' +
         '<div class="aff-status" id="h_affStatus"></div></div>' +
       '<div class="two-col">' +
-        '<div class="field"><label for="h_agency">Biuro podróży</label><input id="h_agency" list="h_agencyList" value="' + escapeHtml(h.agency || "") + '" placeholder="np. TUI"><datalist id="h_agencyList">' + HOLIDAY_AGENCIES.map(function (a) { return '<option value="' + a + '">'; }).join("") + "</datalist></div>" +
+        '<div class="field"><label for="h_agency">Biuro / serwis (opcjonalnie)</label><input id="h_agency" list="h_agencyList" value="' + escapeHtml(h.agency || "") + '" placeholder="np. TUI"><datalist id="h_agencyList">' + HOLIDAY_AGENCIES.map(function (a) { return '<option value="' + a + '">'; }).join("") + "</datalist></div>" +
         '<div class="field"><label for="h_hotel">Hotel</label><input id="h_hotel" value="' + escapeHtml(h.hotel || "") + '" placeholder="np. Aldemar Royal Mare"></div>' +
       "</div>" +
       '<div class="two-col">' +
@@ -2807,9 +2863,9 @@
       '<div class="h-checks"><span>W cenie:</span>' + chk("h_flight", h.flight, "✈️ przelot") + chk("h_transfer", h.transfer, "🚌 transfer") + chk("h_baggage", h.baggage, "🧳 bagaż") + "</div>" +
       '<div class="hi-admin"><div class="holiday-admin-head" style="font-size:15px">📋 Lista ofert w tym ogłoszeniu <small>(np. „Kenia od 3000 zł” i pod spodem 5–10 hoteli)</small></div>' +
         '<div class="hi-ai"><b>✨ Wczytaj listę ze zrzutów ekranu (AI)</b>' +
-          '<span class="hint">Wybierz 1–4 zrzuty ze strony biura (lista hoteli z cenami). AI uzupełni hotel, gwiazdki, wyżywienie, noce, termin i cenę a zrzut ekranu zostanie dodany do oferty jako miniaturka (widać na nim cenę z dnia publikacji). Odczyt rusza sam po wybraniu plików. <b>Sprawdź i popraw dane</b> — AI może się pomylić; wiersze z AI są oznaczone na żółto.</span>' +
+          '<span class="hint">Wybierz 1–4 zrzuty z listą hoteli i cenami (z biura, eSky lub innego serwisu). Dla każdego składu (2 osoby, 2+1, 2+2…) wrzucaj OSOBNE zrzuty i ustaw skład poniżej — wtedy ceny zostaną poprawnie przypisane. AI uzupełni hotel, gwiazdki, wyżywienie, noce, termin i cenę a zrzut ekranu zostanie dodany do oferty jako miniaturka (widać na nim cenę z dnia publikacji). Odczyt rusza sam po wybraniu plików. <b>Sprawdź i popraw dane</b> — AI może się pomylić; wiersze z AI są oznaczone na żółto.</span>' +
           '<div class="paste-zone hi-paste" tabindex="0" style="margin:6px 0">📋 Kliknij tutaj i wciśnij <b>Ctrl+V</b>, aby wkleić zrzut ekranu — AI odczyta go od razu</div>' +
-          '<div class="hi-ai-row"><input type="file" id="h_aiFiles" accept="image/*" multiple> <button type="button" class="btn ghost small" id="h_aiBtn">✨ Odczytaj oferty</button> <span id="h_aiMsg" class="hint"></span></div></div>' +
+          '<div class="hi-ai-row"><label class="hint">Skład na tych zrzutach: <select id="h_aiParty">' + partyOptionsHtml("").replace("Skład: bez podziału", "odczytaj ze zrzutu (auto)") + '</select></label> <input type="file" id="h_aiFiles" accept="image/*" multiple> <button type="button" class="btn ghost small" id="h_aiBtn">✨ Odczytaj oferty</button> <span id="h_aiMsg" class="hint"></span></div></div>' +
         '<div id="h_items">' + (h.items || []).map(holidayItemRowHtml).join("") + "</div>" +
         '<div class="hi-actions"><button type="button" class="btn ghost small" id="h_addItem">+ Dodaj ofertę ręcznie</button> ' +
           '<button type="button" class="btn ghost small" id="h_sortItems">↕ Sortuj od najtańszych</button> ' +
@@ -2870,13 +2926,13 @@
           '<div class="field"><label>Linki afiliacyjne * (pierwszy to główny przycisk)</label>' +
             '<div id="linksBox">' + (function (m) { return m.length ? m : [{ type: CATEGORY_DEFAULT_LINK[draft.category] || "other", label: "", url: "" }]; })((draft.links || []).filter(function (l) { return l && !l.auto; })).map(linkRowHtml).join("") + "</div>" +
             '<button type="button" class="btn ghost small" id="addLinkBtn" style="align-self:flex-start;margin-top:6px">+ Dodaj kolejny link (np. nocleg, auto)</button></div>' +
-          '<div class="field"><label>Propozycje pod ofertą: loty, nocleg, auto, wczasy z biura podróży (zrzut ekranu lub dane + link afiliacyjny)</label>' +
+          '<div class="field"><label>Propozycje pod ofertą: loty, nocleg, auto, wczasy (zrzut ekranu lub dane + link afiliacyjny)</label>' +
             '<div id="extrasBox">' + (draft.extras || []).map(extraRowHtml).join("") + "</div>" +
             '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' +
               '<button type="button" class="btn ghost small" data-add-extra="flight">+ Lot</button>' +
               '<button type="button" class="btn ghost small" data-add-extra="hotel">+ Nocleg</button>' +
               '<button type="button" class="btn ghost small" data-add-extra="car">+ Auto</button>' +
-              '<button type="button" class="btn ghost small" data-add-extra="holiday">+ Wczasy (biuro podróży)</button>' +
+              '<button type="button" class="btn ghost small" data-add-extra="holiday">+ Wczasy</button>' +
             "</div></div>" +
           '<div class="field"><label for="f_tpl">Szablon opisu</label><div style="display:flex;gap:6px;flex-wrap:wrap">' +
             '<select id="f_tpl" style="flex:1;min-width:200px">' + templateOptionsHtml("— wybierz szablon —") + "</select>" +
@@ -4131,7 +4187,7 @@
     hotel: { label: "🏨 Nocleg", category: "hotels", link: "hotel", extra: "hotel" },
     car: { label: "🚗 Wynajem auta", category: "carRental", link: "car", extra: "car" },
     package: { label: "🧳 Wycieczka / pakiet", category: "packages", link: "other", extra: "flight" },
-    holiday: { label: "🏖️ Wczasy z biura podróży", category: "holidays", link: "other", extra: "holiday" }
+    holiday: { label: "🏖️ Wczasy", category: "holidays", link: "other", extra: "holiday" }
   };
   var QUICK_LINK_TO_TYPE = { flights: "flight", hotel: "hotel", car: "car" };
   var quickShot = "";
@@ -4159,7 +4215,7 @@
       flight: "Okazja na lot" + (o.from ? " z miasta " + o.from : "") + " — " + o.city + ".",
       hotel: "Propozycja noclegu w lokalizacji: " + o.city + ".",
       car: "Wynajem auta — " + o.city + ".",
-      holiday: "Wczasy z biura podróży — " + o.city + ".",
+      holiday: "Wczasy — " + o.city + ".",
       package: "Propozycja wyjazdu — " + o.city + "."
     }[type];
     return lead + " Cena " + formatPrice(o.price, o.currency) + " obowiązywała w dniu publikacji (" + addedLong(new Date().toISOString()) +
@@ -5880,7 +5936,7 @@
     function holidayStatus() {
       var st = byId("h_affStatus"); if (!st) return;
       var urls = qsa(".lr-url", byId("advBox")).map(function (i) { return i.value.trim(); }).filter(Boolean);
-      if (!urls.length) { st.className = "aff-status warn"; st.textContent = "⚠️ Dodaj link do oferty biura w sekcji „Linki afiliacyjne”."; return; }
+      if (!urls.length) { st.className = "aff-status warn"; st.textContent = "⚠️ Dodaj link do oferty w sekcji „Linki afiliacyjne”."; return; }
       var u = urls[0];
       if (isAlreadyPartnerLink(u)) { st.className = "aff-status ok"; st.textContent = "✅ To już link afiliacyjny."; }
       else if (tdConvert(u)) { st.className = "aff-status ok"; st.textContent = "✅ Link zostanie automatycznie zamieniony na Twój link afiliacyjny przy zapisie."; }
@@ -5923,6 +5979,11 @@
       row.classList.remove("ai"); qs(".hi-aitag", row).hidden = true; // po ręcznej poprawce znika oznaczenie AI
     });
     hiBox.addEventListener("change", function (e) {
+      if (e.target.classList.contains("hi-total") || e.target.classList.contains("hi-party")) { // cena za osobę z ceny łącznej, jeśli pusta
+        var rw = e.target.closest(".hi-row"), pm = /^(\d+)\+(\d+)$/.exec(qs(".hi-party", rw).value || ""), tt = parseFloat(qs(".hi-total", rw).value);
+        if (pm && !isNaN(tt) && tt > 0 && !qs(".hi-price", rw).value) qs(".hi-price", rw).value = Math.round(tt / ((+pm[1]) + (+pm[2])));
+        return;
+      }
       if (!e.target.classList.contains("hi-file")) return;
       var row = e.target.closest(".hi-row"), f = e.target.files && e.target.files[0];
       if (!f) return;
@@ -5943,12 +6004,19 @@
         urls.forEach(function (u) { if (u) keep.push(u); });
         urls = keep; shotUrls = keep;
         if (!urls.length) throw new Error("Nie udało się wczytać zrzutów.");
-        return SB.callFn("describe", { mode: "holidays", images: urls, destination: byId("f_destination").value.trim(), agency: byId("h_agency").value.trim() });
+        var pk = byId("h_aiParty").value, pm = /^(\d+)\+(\d+)$/.exec(pk || "");
+        return SB.callFn("describe", { mode: "holidays", images: urls, destination: byId("f_destination").value.trim(), agency: byId("h_agency").value.trim(), adults: pm ? +pm[1] : undefined, children: pm ? +pm[2] : undefined });
       }).then(function (r) {
         if (!r || !Array.isArray(r.items)) throw new Error("Funkcja „describe” w Supabase jest w starej wersji — wklej nowy plik index.ts (INSTRUKCJA.md) i kliknij Deploy.");
         var room = 15 - qsa(".hi-row", hiBox).length, add = r.items.slice(0, Math.max(0, room));
         var newRows = [];
-        add.forEach(function (x) { hiAdd({ hotel: x.hotel, resort: x.resort, stars: x.stars, board: x.board, nights: x.nights, from: x.from, when: x.when, price: x.price, note: x.note, _ai: true }); newRows.push(hiBox.lastElementChild); });
+        var chosen = /^(\d+)\+(\d+)$/.exec(byId("h_aiParty").value || "");
+        add.forEach(function (x) {
+          var ad = chosen ? +chosen[1] : x.adults, ch = chosen ? +chosen[2] : x.children;
+          var price = x.price, tot = x.total;
+          if (typeof price !== "number" && typeof tot === "number" && ad) price = Math.round(tot / (ad + (ch || 0)));
+          hiAdd({ hotel: x.hotel, resort: x.resort, stars: x.stars, board: x.board, nights: x.nights, from: x.from, when: x.when, price: price, total: tot, adults: ad || undefined, children: ad ? (ch || 0) : undefined, note: x.note, _ai: true }); newRows.push(hiBox.lastElementChild);
+        });
         var withShot = 0;
         add.forEach(function (x, k) {
           var u = x && typeof x.shot === "number" ? shotUrls[x.shot] : (shotUrls.length === 1 ? shotUrls[0] : "");
@@ -5959,7 +6027,7 @@
         if (r.agency && !byId("h_agency").value.trim()) byId("h_agency").value = r.agency;
         var low = hiLowest(), dest = byId("f_destination").value.trim();
         if (low !== null && !byId("f_currentPrice").value) { byId("f_currentPrice").value = low; }
-        if (!byId("f_title").value.trim() && dest && low !== null) byId("f_title").value = dest + " – wczasy z biura od " + formatPrice(low, byId("f_currency").value);
+        if (!byId("f_title").value.trim() && dest && low !== null) byId("f_title").value = dest + " – wczasy od " + formatPrice(low, byId("f_currency").value);
         ["f_currentPrice", "f_title", "f_destination"].forEach(function (id) { byId(id).dispatchEvent(new Event("input", { bubbles: true })); });
         msg.textContent = "✔ Odczytano ofert: " + add.length + (withShot ? ", zrzut ekranu dodany jako miniaturka (" + withShot + ")" : "") + ". Sprawdź żółte wiersze i popraw ewentualne błędy.";
         byId("h_aiFiles").value = "";
@@ -5970,7 +6038,8 @@
     function readHolidayItems() {
       return qsa(".hi-row", hiBox).map(function (r) {
         var p = hiPrice(r), url = qs(".hi-url", r).value.trim(), st = parseInt(qs(".hi-stars", r).value, 10), nn = parseInt(qs(".hi-nights", r).value, 10);
-        var it = { hotel: qs(".hi-hotel", r).value.trim(), resort: qs(".hi-resort", r).value.trim(), stars: st || undefined, board: qs(".hi-board", r).value || undefined,
+        var pm = /^(\d+)\+(\d+)$/.exec(qs(".hi-party", r).value || ""), tt = parseFloat(qs(".hi-total", r).value);
+        var it = { adults: pm ? +pm[1] : undefined, children: pm ? +pm[2] : undefined, total: isNaN(tt) ? undefined : tt, hotel: qs(".hi-hotel", r).value.trim(), resort: qs(".hi-resort", r).value.trim(), stars: st || undefined, board: qs(".hi-board", r).value || undefined,
           nights: nn || undefined, from: qs(".hi-from", r).value.trim(), when: qs(".hi-when", r).value.trim(), price: p === null ? undefined : p,
           url: url ? (tdConvert(url) || url) : "", note: qs(".hi-note", r).value.trim(), image: qs(".hi-img", r).value };
         Object.keys(it).forEach(function (k) { if (it[k] === "" || it[k] === undefined) delete it[k]; });
