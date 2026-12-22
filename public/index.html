@@ -459,6 +459,7 @@
     "a.btn[rel~=sponsored],a.btn.ghost[rel~=sponsored]{background:var(--accent);color:var(--accent-ink);border-color:transparent}a.btn[rel~=sponsored]:hover{filter:brightness(1.05)}",
     ".xsell-body span{align-self:flex-start;margin-top:6px;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:12.5px;padding:6px 12px;border-radius:999px}",
     ".hi-section{margin:26px 0 8px;scroll-margin-top:84px}.hi-section h2{font-size:24px;margin-bottom:12px}.hi-section h2 small{font-size:15px;font-weight:700;opacity:.9;margin-left:6px}.hi-list{display:flex;flex-direction:column;gap:16px}",
+    ".bb-cap{font-size:12px;line-height:1.35;color:#64748b;margin:6px 0 8px}.bb-cap a{color:inherit;text-decoration:underline}.bb-aff{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--line)}.info-foot{margin:26px 0 8px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);font-size:13px;line-height:1.55;color:var(--ink-dim)}.info-foot p{margin:6px 0 0}",
     ".bb-picks{display:flex;flex-direction:column;gap:10px;margin:10px 0}.bb-pick{display:block;text-decoration:none;color:#0b1b33;background:#fff;border:2px solid #ffb02e;border-radius:16px;overflow:hidden;box-shadow:0 6px 18px rgba(255,122,0,.28);transition:transform .15s}.bb-pick:hover{transform:translateY(-2px)}",
     ".bb-pick img{width:100%;height:210px;object-fit:cover;object-position:top;display:block;background:#eef2f7}.bb-t{display:flex;flex-direction:column;gap:3px;padding:10px 12px 4px}.bb-name{font-size:17px;line-height:1.2}.bb-stars{color:#f59e0b;letter-spacing:2px;font-size:14px}.bb-price{font-size:24px;font-weight:900}.bb-price small{font-size:12px;font-weight:700;color:#64748b}",
     ".bb-go{display:block;margin:6px 10px 10px;padding:12px 10px;border-radius:12px;background:#ffb02e;color:#0b1b33;font-weight:900;font-size:16px;text-align:center;animation:hiPulse 2.2s ease-in-out infinite}.bb-pick:not(.big).ph{display:grid;grid-template-columns:86px 1fr}.bb-pick:not(.big).ph img{height:100%;min-height:86px;grid-row:1/3}.bb-pick:not(.big) .bb-go{margin:0 10px 10px;font-size:14px;padding:9px 6px}.bb-pick:not(.big) .bb-t{padding-top:8px}.bb-pick:not(.big) .bb-name{font-size:15px}.bb-pick:not(.big) .bb-price{font-size:19px}",
@@ -2210,6 +2211,11 @@
     applyFilters();
   }
 
+  function offerInfoFootHtml(offer) {
+    return '<div class="info-foot" id="info-oferta"><b>ℹ️ Informacje o ofercie</b>' +
+      (offer.createdAt ? "<p>🕒 Oferta dodana: <b>" + escapeHtml(addedLong(offer.createdAt)) + "</b>. Cena obowiązywała w momencie publikacji i mogła się zmienić — aktualną cenę i dostępność sprawdzisz u partnera.</p>" : "") +
+      "<p>🔗 Przyciski przy ofercie prowadzą do strony partnera przez linki afiliacyjne. Jeśli dokonasz tam zakupu, możemy otrzymać prowizję — bez żadnych dodatkowych kosztów dla Ciebie. Cena, dostępność i warunki zgodne z ofertą partnera; przed rezerwacją sprawdź aktualne warunki.</p></div>";
+  }
   function renderOfferDetail(slug, canEdit) {
     var offer = activeOffers().find(function (o) { return o.slug === slug; });
     if (offer && !isLive(offer) && !canEdit) offer = null; // drafts / scheduled offers are visible only to the admin
@@ -2240,7 +2246,7 @@
           (pct > 0 ? '<div class="price-was mono">' + formatPrice(offer.originalPrice, offer.currency) + "</div>" : "") +
           bigPriceHtml(offer) +
           (offer.category === "holidays" && holidayItems(offer).length ? "" : priceBreakdownHtml(offer)) +
-          (offer.createdAt ? '<div class="added-box">🕒 Oferta dodana: <b>' + escapeHtml(addedLong(offer.createdAt)) + '</b><small>Cena obowiązywała w momencie publikacji — mogła się zmienić. Sprawdź aktualną cenę u partnera.</small></div>' : "") +
+          (offer.createdAt ? '<div class="bb-cap">🕒 Cena z dnia ' + escapeHtml(addedShort(offer.createdAt)) + ' — sprawdź aktualną u partnera</div>' : "") +
           (offer.category === "holidays" && holidayItems(offer).length ? holidayBuyPicksHtml(offer) : "") +
           (offer.category === "holidays" && holidayItems(offer).length ? [] : getOfferLinks(offer).filter(function (l, idx) { return idx === 0 || !l.auto || !pricingUsedUrls(offer)[l.url]; })).map(function (l, idx) {
             var t = LINK_TYPES[l.type];
@@ -2248,10 +2254,10 @@
               t.icon + " " + escapeHtml(l.label || t.cta) + " →</a>";
           }).join("") +
           (holidayItems(offer).length && offer.category === "holidays" ? '<button type="button" class="more-hotels" id="moreHotelsBtn">⬇ Zobacz wszystkie oferty (' + holidayItems(offer).length + ")</button>" : "") +
-          (offer.category === "holidays" ? '<div class="aff-note">🔗 Przycisk prowadzi do strony oferty przez link afiliacyjny — możemy otrzymać prowizję, bez dodatkowych kosztów dla Ciebie. Cena i dostępność zgodnie z ofertą partnera; sprawdź aktualne warunki przed rezerwacją.</div>' : "") +
           '<div class="row"><span>Partner</span><span>' + escapeHtml(offer.provider || "—") + "</span></div>" +
           '<div class="row"><span>Kierunek</span><span>' + escapeHtml(offer.destination || "—") + "</span></div>" +
           (offer.createdAt ? '<div class="row"><span>Dodano</span><span class="mono">' + escapeHtml(addedShort(offer.createdAt)) + "</span></div>" : "") +
+          (offer.category === "holidays" ? '<div class="bb-cap bb-aff">🔗 Linki w ofercie są afiliacyjne — możemy otrzymać prowizję, bez kosztów dla Ciebie. <a href="#info-oferta">Szczegóły</a></div>' : "") +
         "</div>" +
       "</div>" +
       termsSectionHtml(offer) +
@@ -2259,6 +2265,7 @@
       holidayItemsHtml(offer) +
       crossSellSectionHtml(offer) +
       (related.length ? '<div class="related"><h2>Podobne oferty</h2><div class="grid">' + related.map(offerCardHtml).join("") + "</div></div>" : "") +
+      offerInfoFootHtml(offer) +
       subscribeBoxHtml()
     );
     wireSubscribe();
