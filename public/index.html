@@ -1780,7 +1780,7 @@
         if (l && l.url) { var lk = { type: LINK_TYPES[l.type] ? l.type : "other", label: l.label || "", url: tdConvert(l.url) || l.url }; if (l.auto) lk.auto = true; out.push(lk); }
       });
     }
-    if (!out.length && offer.affiliateUrl) {
+    if (!out.length && offer.affiliateUrl && !offer.noMainLink) {
       out.push({ type: CATEGORY_DEFAULT_LINK[offer.category] || "other", label: "", url: tdConvert(offer.affiliateUrl) || offer.affiliateUrl });
     }
     return out;
@@ -1838,8 +1838,8 @@
     var xs = buildCrossSell(offer);
     if (!xs.car && !xs.hotel) return "";
     var cards = "";
-    if (xs.car) cards += crossSellCardHtml("car", "🚗", "Dopełnij podróż", xs.car, offer.destination);
     if (xs.hotel) cards += crossSellCardHtml("hotel", "🏨", "Dopełnij podróż", xs.hotel, offer.destination);
+    if (xs.car) cards += crossSellCardHtml("car", "🚗", "Dopełnij podróż", xs.car, offer.destination);
     return '<div class="xsell-section"><h2>Dopełnij podróż</h2><div class="xsell-grid">' + cards + "</div></div>";
   }
 
@@ -2248,22 +2248,25 @@
           (offer.category === "holidays" && holidayItems(offer).length ? "" : priceBreakdownHtml(offer)) +
           (offer.createdAt ? '<div class="bb-cap">🕒 Cena z dnia ' + escapeHtml(addedShort(offer.createdAt)) + ' — sprawdź aktualną u partnera</div>' : "") +
           (offer.category === "holidays" && holidayItems(offer).length ? holidayBuyPicksHtml(offer) : "") +
-          (offer.category === "holidays" && holidayItems(offer).length ? [] : getOfferLinks(offer).filter(function (l, idx) { return idx === 0 || !l.auto || !pricingUsedUrls(offer)[l.url]; })).map(function (l, idx) {
+          (offer.category === "holidays" && holidayItems(offer).length ? [] : (function () {
+            var ls = getOfferLinks(offer).filter(function (l, idx) { return idx === 0 || !l.auto || !pricingUsedUrls(offer)[l.url]; });
+            if (!ls.length && offer.affiliateUrl) ls = [{ type: CATEGORY_DEFAULT_LINK[offer.category] || "other", label: "", url: tdConvert(offer.affiliateUrl) || offer.affiliateUrl }];
+            return ls;
+          })()).map(function (l, idx) {
             var t = LINK_TYPES[l.type];
             return '<a class="btn ' + (idx === 0 ? "primary" : "ghost") + ' block' + (offer.category === "holidays" ? " cta-xl" : "") + '" target="_blank" rel="noopener sponsored" href="' + escapeHtml(l.url) + '">' +
               t.icon + " " + escapeHtml(l.label || t.cta) + " →</a>";
           }).join("") +
           (holidayItems(offer).length && offer.category === "holidays" ? '<button type="button" class="more-hotels" id="moreHotelsBtn">⬇ Zobacz wszystkie oferty (' + holidayItems(offer).length + ")</button>" : "") +
-          '<div class="row"><span>Partner</span><span>' + escapeHtml(offer.provider || "—") + "</span></div>" +
           '<div class="row"><span>Kierunek</span><span>' + escapeHtml(offer.destination || "—") + "</span></div>" +
-          (offer.createdAt ? '<div class="row"><span>Dodano</span><span class="mono">' + escapeHtml(addedShort(offer.createdAt)) + "</span></div>" : "") +
           (offer.category === "holidays" ? '<div class="bb-cap bb-aff">🔗 Linki w ofercie są afiliacyjne — możemy otrzymać prowizję, bez kosztów dla Ciebie. <a href="#info-oferta">Szczegóły</a></div>' : "") +
         "</div>" +
       "</div>" +
       termsSectionHtml(offer) +
-      extrasSectionHtml(offer) +
       holidayItemsHtml(offer) +
+      extrasSectionHtml(offer) +
       crossSellSectionHtml(offer) +
+      extrasSectionHtml(offer, true) +
       (related.length ? '<div class="related"><h2>Podobne oferty</h2><div class="grid">' + related.map(offerCardHtml).join("") + "</div></div>" : "") +
       offerInfoFootHtml(offer) +
       subscribeBoxHtml()
@@ -2789,8 +2792,8 @@
     );
   }
 
-  function extrasSectionHtml(offer) {
-    var list = (offer.extras || []).filter(function (x) { return x && x.url && EXTRA_TYPES[x.type] && x.type !== "flight"; });
+  function extrasSectionHtml(offer, carOnly) {
+    var list = (offer.extras || []).filter(function (x) { return x && x.url && EXTRA_TYPES[x.type] && x.type !== "flight" && ((x.type === "car") === !!carOnly); });
     if (!list.length) return "";
     list = list.map(function (x, i) { return { x: x, i: i }; });
     list.sort(function (p, q) { return (EXTRA_ORDER.indexOf(p.x.type) - EXTRA_ORDER.indexOf(q.x.type)) || (p.i - q.i); });
@@ -2798,7 +2801,7 @@
     var perType = {}, seenType = {};
     list.forEach(function (x) { perType[x.type] = (perType[x.type] || 0) + 1; });
     return (
-      '<div class="extras-section"><h2>Zaplanuj całą podróż</h2><div class="extras-list">' +
+      '<div class="extras-section"><h2>' + (carOnly ? "Auto na miejscu" : "Zaplanuj całą podróż") + '</h2><div class="extras-list">' +
       list.map(function (x) {
         var t = EXTRA_TYPES[x.type];
         seenType[x.type] = (seenType[x.type] || 0) + 1;
@@ -2958,7 +2961,7 @@
             '<input id="f_igImage" value="' + escapeHtml(draft.igImage && draft.igImage.indexOf("data:") !== 0 ? draft.igImage : "") + '" placeholder="…albo wklej link do zdjęcia https://…">' +
             '<div id="igImgPreview" style="margin-top:6px">' + igPreviewHtml() + "</div>" +
             '<span style="font-size:11.5px;color:var(--ink-dim)">Puste pole = grafiki na Instagram i Stories powstają z głównego zdjęcia oferty. Facebook zawsze używa głównego zdjęcia.</span></div>' +
-          '<div class="field"><label>Linki afiliacyjne * (pierwszy to główny przycisk)</label>' +
+          '<div class="field"><label>Linki afiliacyjne (pierwszy to główny przycisk) — <small>opcjonalne, jeśli linki wpisujesz niżej: przy hotelach, propozycjach lub terminach</small></label>' +
             '<div id="linksBox">' + (function (m) { return m.length ? m : [{ type: CATEGORY_DEFAULT_LINK[draft.category] || "other", label: "", url: "" }]; })((draft.links || []).filter(function (l) { return l && !l.auto; })).map(linkRowHtml).join("") + "</div>" +
             '<button type="button" class="btn ghost small" id="addLinkBtn" style="align-self:flex-start;margin-top:6px">+ Dodaj kolejny link (np. nocleg, auto)</button></div>' +
           '<div class="field"><label>Propozycje pod ofertą: loty, nocleg, auto, wczasy (zrzut ekranu lub dane + link afiliacyjny)</label>' +
@@ -5570,9 +5573,8 @@
     if (adv && byId("f_reqBox")) wireRequired("f_reqBox", adv, [
       { label: "Tytuł", ok: function () { return byId("f_title").value.trim().length > 0; }, wrap: fw("f_title") },
       { label: "Cena aktualna", ok: function () { var v = parseFloat(byId("f_currentPrice").value); return !isNaN(v) && v >= 0 && byId("f_currentPrice").value !== ""; }, wrap: fw("f_currentPrice") },
-      { label: "Link afiliacyjny", ok: function () {
-          return qsa(".lr-url", adv).some(function (i) { return isUrl(i.value); }) ||
-            qsa(".extra-row", adv).some(function (r) { return qs(".ex-btn", r).checked && isUrl(qs(".ex-url", r).value); });
+      { label: "Link afiliacyjny (gdziekolwiek: główny, przy hotelu, propozycji lub terminie)", ok: function () {
+          return ["lr-url", "hi-url", "ex-url", "tm-url"].some(function (c) { return qsa("." + c, adv).some(function (i) { return isUrl(i.value); }); });
         }, wrap: function () { var l = byId("linksBox"); return l && l.closest(".field"); } }
     ]);
     var qb = byId("quickBox");
@@ -5805,11 +5807,18 @@
       if (!extrasOk) { formMsg("err", "Każda propozycja (lot, nocleg, auto) musi mieć link zaczynający się od http:// lub https://"); return; }
       // przyciski wygenerowane z propozycji (jeden link wpisany raz) — dopisujemy je za ręcznymi linkami
       extras.forEach(function (x) { if (x.btn && x.url) links.push({ type: EXTRA_LINK_TYPE[x.type] || "other", label: extraButtonLabel(x), url: x.url, auto: true }); });
-      if (!links.length) { formMsg("err", "Dodaj przynajmniej jeden link afiliacyjny."); return; }
+      var manualLinks = links.some(function (l) { return !l.auto; });
+      var fallbackUrl = "";
+      if (!links.length) {
+        ["hi-url", "ex-url", "tm-url"].some(function (c) {
+          return qsa("." + c).some(function (i) { var u = i.value.trim(); if (/^https?:\/\//i.test(u)) { fallbackUrl = tdConvert(u) || u; return true; } return false; });
+        });
+        if (!fallbackUrl) { formMsg("err", "Dodaj przynajmniej jeden link afiliacyjny (główny, przy hotelu, propozycji lub terminie)."); return; }
+      }
       for (var li = 0; li < links.length; li++) {
         if (!/^https?:\/\//i.test(links[li].url)) { formMsg("err", "Każdy link musi zaczynać się od http:// lub https://"); return; }
       }
-      var affiliateUrl = links[0].url;
+      var affiliateUrl = links.length ? links[0].url : fallbackUrl;
 
       var terms = [], termsOk = true;
       qsa("#termsBox .term-row").forEach(function (row) {
@@ -5843,6 +5852,7 @@
         image: draftImage,
         igImage: draftIgImage || undefined,
         affiliateUrl: affiliateUrl,
+        noMainLink: !manualLinks ? true : undefined,
         links: links,
         extras: extras,
         terms: terms,
@@ -5970,8 +5980,8 @@
     // --- wczasy z biura: pokazywanie bloku, status linku afiliacyjnego ---
     function holidayStatus() {
       var st = byId("h_affStatus"); if (!st) return;
-      var urls = qsa(".lr-url", byId("advBox")).map(function (i) { return i.value.trim(); }).filter(Boolean);
-      if (!urls.length) { st.className = "aff-status warn"; st.textContent = "⚠️ Dodaj link do oferty w sekcji „Linki afiliacyjne”."; return; }
+      var urls = qsa(".lr-url, .hi-url", byId("advBox")).map(function (i) { return i.value.trim(); }).filter(Boolean);
+      if (!urls.length) { st.className = "aff-status warn"; st.textContent = "⚠️ Dodaj link do oferty — przy hotelu na liście poniżej albo w sekcji „Linki afiliacyjne”."; return; }
       var u = urls[0];
       if (isAlreadyPartnerLink(u)) { st.className = "aff-status ok"; st.textContent = "✅ To już link afiliacyjny."; }
       else if (tdConvert(u)) { st.className = "aff-status ok"; st.textContent = "✅ Link zostanie automatycznie zamieniony na Twój link afiliacyjny przy zapisie."; }
@@ -5983,7 +5993,7 @@
     }
     byId("f_category").addEventListener("change", holidayToggle);
     byId("advBox").addEventListener("input", function (e) { if (e.target.classList && e.target.classList.contains("lr-url")) holidayStatus(); });
-    byId("advBox").addEventListener("change", function (e) { if (e.target.classList && e.target.classList.contains("lr-url")) holidayStatus(); });
+    byId("advBox").addEventListener("change", function (e) { if (e.target.classList && (e.target.classList.contains("lr-url") || e.target.classList.contains("hi-url"))) holidayStatus(); });
     holidayToggle();
     // --- lista ofert z biura (wiele hoteli w jednym ogłoszeniu) + odczyt ze zrzutów przez AI ---
     var hiBox = byId("h_items");
