@@ -2257,7 +2257,7 @@
             return '<a class="btn ' + (idx === 0 ? "primary" : "ghost") + ' block' + (offer.category === "holidays" ? " cta-xl" : "") + '" target="_blank" rel="noopener sponsored" href="' + escapeHtml(l.url) + '">' +
               t.icon + " " + escapeHtml(l.label || t.cta) + " →</a>";
           }).join("") +
-          (holidayItems(offer).length && offer.category === "holidays" ? '<button type="button" class="more-hotels" id="moreHotelsBtn">⬇ Zobacz wszystkie oferty (' + holidayItems(offer).length + ")</button>" : "") +
+          (holidayItems(offer).length > 1 && offer.category === "holidays" ? '<button type="button" class="more-hotels" id="moreHotelsBtn">⬇ Zobacz wszystkie oferty (' + holidayItems(offer).length + ")</button>" : "") +
           '<div class="row"><span>Kierunek</span><span>' + escapeHtml(offer.destination || "—") + "</span></div>" +
           (offer.category === "holidays" ? '<div class="bb-cap bb-aff">🔗 Linki w ofercie są afiliacyjne — możemy otrzymać prowizję, bez kosztów dla Ciebie. <a href="#info-oferta">Szczegóły</a></div>' : "") +
         "</div>" +
@@ -2340,7 +2340,7 @@
     var items = holidayItems(o); if (!items.length) return "";
     var mainUrl = (getOfferLinks(o)[0] || {}).url || "";
     var cost = function (x) { return typeof x.total === "number" ? x.total : (typeof x.price === "number" ? x.price : 1e12); };
-    var list = items.slice().sort(function (a, b) { return (a.image ? 0 : 1) - (b.image ? 0 : 1) || cost(a) - cost(b); }).slice(0, 3);
+    var list = items.slice(0, 1); // tylko pierwsza oferta z listy; reszta jest niżej
     var pr = function (x) {
       var k = partyKey(x);
       if (typeof x.total === "number" && k) return escapeHtml(formatPrice(x.total, o.currency)) + " <small>razem " + escapeHtml(k.replace("+0", "") === "2" ? "za 2 os." : k) + "</small>";
