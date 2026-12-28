@@ -2437,7 +2437,7 @@
   var draftIgImage = "";
 
   // Optional: turn a plain partner link (e.g. Trip.com) into my Travelpayouts affiliate link (Edge Function "flights", action "convert")
-  function isAlreadyPartnerLink(u) { return /(^|\.)(tp\.media|tpk\.lv|tp\.st|c\d+\.travelpayouts\.com|travelpayouts\.com|clk\.tradedoubler\.com|tradedoubler\.com|link-open\.space|mylead\.global|mylead\.eu|c\.mylead\.eu|naiawork\.com|codeaven\.com|bywiola\.com|ad\.admitad\.com)(\/|$)/i.test(String(u).replace(/^https?:\/\//i, "")); }
+  function isAlreadyPartnerLink(u) { if (/^https?:\/\/([^\/]*\.)?wakacje\.pl(\/|$|\?)/i.test(String(u)) && /[?&](a_aid=|utm_source=travellead)/i.test(String(u))) return true; return /(^|\.)(tp\.media|tpk\.lv|tp\.st|c\d+\.travelpayouts\.com|travelpayouts\.com|clk\.tradedoubler\.com|tradedoubler\.com|link-open\.space|mylead\.global|mylead\.eu|c\.mylead\.eu|naiawork\.com|codeaven\.com|bywiola\.com|ad\.admitad\.com)(\/|$)/i.test(String(u).replace(/^https?:\/\//i, "")); }
   // ---- Tradedoubler: linki do wybranych sklepów (np. exim.pl) zamieniamy na link śledzący, bez żadnego API ----
   // Ustawienia (Admin → Ustawienia): tdSiteId = ID Twojej strony (a), tdRules = linie "domena;ID programu;ID reklamy (opcjonalnie)".
   var TD_DEFAULT_SITE = "3506385", TD_DEFAULT_RULES = "exim.pl;334260\neximtours.pl;334260";
@@ -2482,10 +2482,18 @@
     }
     return null;
   }
+  // ---- Travellead (wakacje.pl): do zwykłego linku dopisujemy parametry partnerskie (deeplink) ----
+  var TRAVELLEAD_PARAMS = "utm_source=travellead&utm_medium=cps&utm_campaign=3639-latajzgorylem.pl&a_aid=3639&a_cid=11111111";
+  function travelleadConvert(url) {
+    if (!/^https?:\/\/([^\/?#]*\.)?wakacje\.pl(?=[\/?#]|$)/i.test(url)) return null;
+    var m = /^([^#]*)(#.*)?$/.exec(url), base = m[1], hash = m[2] || "";
+    return base + (base.indexOf("?") < 0 ? "?" : (/[?&]$/.test(base) ? "" : "&")) + TRAVELLEAD_PARAMS + hash;
+  }
   function tdConvert(url) {
     url = String(url || "").trim();
     var st = state.settings || {};
     if (!/^https?:\/\//i.test(url) || isAlreadyPartnerLink(url)) return null;
+    var tl = travelleadConvert(url); if (tl) return tl;
     var my = myConvert(url); if (my) return my;
     if (!/^\d+$/.test(String(st.tdSiteId || TD_DEFAULT_SITE).trim())) return null;
     var host = url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/[\/?#].*$/, "").toLowerCase();
@@ -4162,6 +4170,7 @@
     if (/naiawork\.com|codeaven\.com|bywiola\.com|admitad/i.test(out)) return "Admitad";
     if (/link-open\.space|mylead/i.test(out)) return "MyLead";
     if (/tradedoubler/i.test(out)) return "Tradedoubler";
+    if (/wakacje\.pl.*utm_source=travellead/i.test(out)) return "Travellead";
     if (/tp\.media|tpk\.lv|tp\.st|travelpayouts/i.test(out)) return "Travelpayouts";
     return "";
   }
