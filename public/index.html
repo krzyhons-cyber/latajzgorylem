@@ -2487,6 +2487,7 @@
   function travelleadConvert(url) {
     if (!/^https?:\/\/([^\/?#]*\.)?wakacje\.pl(?=[\/?#]|$)/i.test(url)) return null;
     var m = /^([^#]*)(#.*)?$/.exec(url), base = m[1], hash = m[2] || "";
+    base = base.replace(/,srcx(?=,|&|$)/g, "").replace(/\?srcx,/, "?").replace(/\?srcx(?=&|$)/, "?").replace(/\?$/, ""); // znacznik srcx (źródło z listy wyników) nie należy do deeplinku
     return base + (base.indexOf("?") < 0 ? "?" : (/[?&]$/.test(base) ? "" : "&")) + TRAVELLEAD_PARAMS + hash;
   }
   function tdConvert(url) {
