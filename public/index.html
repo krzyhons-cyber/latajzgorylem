@@ -3578,6 +3578,83 @@
       '<div class="iof-brand">latajzgorylem.pl — oferta przygotowana indywidualnie</div></div></div>';
     return html;
   }
+  // ---- Wiadomość e-mail (HTML, wszystkie style inline – działa w Gmailu/Outlooku po wklejeniu) ----
+  function iofEmailHtml() {
+    var c = iofCalc(), today = new Date().toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw" }), E = escapeHtml;
+    var F = "font-family:Arial,Helvetica,sans-serif;", NAVY = "#0b1b33", OR = "#ffb02e";
+    var abs = function (u) { u = String(u || ""); return /^\/[^\/]/.test(u) ? "https://latajzgorylem.pl" + u : u; };
+    var img = function (u, alt) { return u ? '<img src="' + E(abs(u)) + '" alt="' + E(alt || "") + '" width="540" style="display:block;width:100%;max-width:540px;height:auto;border:0;border-radius:10px;margin:10px 0">' : ""; };
+    var btn = function (href, label) { return href ? '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:14px 0 4px"><tr><td align="center" bgcolor="' + OR + '" style="border-radius:10px"><a href="' + E(href) + '" target="_blank" style="' + F + 'display:block;padding:15px 18px;font-size:17px;font-weight:bold;color:' + NAVY + ';text-decoration:none">👉 ' + label + ' →</a></td></tr></table>' : ""; };
+    var card = function (inner) { return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;border:1px solid #dbe3ee;border-radius:12px;background:#ffffff"><tr><td style="padding:16px;' + F + 'color:' + NAVY + '">' + inner + "</td></tr></table>"; };
+    var h2 = function (t) { return '<h2 style="' + F + 'font-size:20px;margin:26px 0 12px;color:' + NAVY + '">' + t + "</h2>"; };
+    var lines = function (arr) { return arr.filter(Boolean).map(function (x) { return '<div style="font-size:15px;line-height:1.7;color:#334155">' + x + "</div>"; }).join(""); };
+    var priceBox = function (big, label, small) { return '<div style="margin:10px 0 2px;padding:12px 14px;background:#fff7e6;border:2px solid ' + OR + ';border-radius:10px"><div style="font-size:30px;font-weight:bold;color:' + NAVY + '">' + E(big) + ' <span style="font-size:12px;font-weight:bold;color:#64748b;letter-spacing:.5px">' + E(label) + "</span></div>" + (small ? '<div style="font-size:14px;color:#475569;margin-top:2px">' + E(small) + "</div>" : "") + "</div>"; };
+    var h = '<div style="' + F + 'max-width:600px;margin:0 auto;color:' + NAVY + '">' +
+      '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td style="padding:0 0 12px"><img src="https://latajzgorylem.pl/logo.png" alt="latajzgorylem.pl" width="56" height="56" style="border:0;vertical-align:middle"> <span style="' + F + 'font-size:13px;font-weight:bold;letter-spacing:1px;color:#64748b;vertical-align:middle">&nbsp;OFERTA INDYWIDUALNA</span></td></tr></table>' +
+      '<p style="font-size:16px;line-height:1.55;margin:0 0 14px">Dzień dobry' + (iof.client ? ", <b>" + E(iof.client) + "</b>" : "") + '!<br>Przygotowałem dla Ciebie ofertę: <b>' + E(iof.dest || "Twoja podróż") + "</b>. Poniżej najważniejsze informacje i przyciski do rezerwacji.</p>" +
+      (iof.photo ? img(iof.photo, iof.dest) : "") +
+      '<div style="font-size:14px;line-height:1.7;color:#334155;margin:0 0 6px">👥 <b>Podróżni:</b> ' + E((c.offers[0] && c.offers[0].o.party) || (c.ppl + (c.ppl === 1 ? " osoba" : c.ppl < 5 ? " osoby" : " osób"))) + (iof.agency ? " &nbsp;·&nbsp; 🏷️ <b>Biuro:</b> " + E(iof.agency) : "") + (iof.valid ? '<br>⏳ <b>Oferta ważna do: ' + E(iofDate(iof.valid)) + "</b>" : "") + "</div>";
+    if (c.best) { var q = iofPriceParts(c.best, c.ppl); h += priceBox(q.big, (c.priced > 1 ? "NAJTAŃSZA PROPOZYCJA · " : "") + q.label, q.small); }
+    var f = iof.flight, hasF = f.route || f.dates || f.airline || f.bag || c.fp !== null || f.link || f.shot;
+    if (hasF) {
+      h += h2("✈️ Lot") + card('<div style="font-size:18px;font-weight:bold">' + E(f.route || "Lot") + "</div>" + lines([f.dates ? "📅 " + E(f.dates) : "", f.airline ? "🛩 " + E(f.airline) : "", f.bag ? "🧳 " + E(f.bag) : "", c.fTot !== null ? "💰 <b>" + E(formatPrice(c.fTot, "PLN")) + "</b> razem za " + c.ppl + " os." : ""]) + img(f.shot, "Szczegóły lotu") + btn(iofLink(f.link), "Zarezerwuj lot"));
+    }
+    if (c.combos.length) {
+      h += h2("🏨 Propozycje noclegu");
+      c.combos.forEach(function (x, n) {
+        var hh = x.h, imgs = (hh.imgs || []).filter(Boolean);
+        h += card('<div style="font-size:18px;font-weight:bold">Propozycja ' + (n + 1) + ": " + E(hh.name || "Nocleg") + (hh.stars ? " " + "★".repeat(Math.max(1, Math.min(5, parseInt(hh.stars, 10) || 1))) : "") + "</div>" +
+          lines([hh.board ? "🍽 " + E(hh.board) : "", hh.nights ? "🌙 " + E(hh.nights) + " nocy" : "", hh.note ? "ℹ️ " + E(hh.note) : ""]) + imgs.slice(0, 2).map(function (u) { return img(u, hh.name); }).join("") +
+          (x.tot !== null ? priceBox(formatPrice(x.tot, "PLN"), "LOT + NOCLEG · RAZEM", x.pp !== null ? "średnio " + formatPrice(x.pp, "PLN") + " na osobę" : "") : "") + btn(iofLink(hh.link), "Zarezerwuj nocleg"));
+      });
+    }
+    if (c.offers.length) {
+      h += h2(c.offers.length > 1 ? "🏖️ Propozycje wycieczek" : "🏖️ Propozycja wycieczki");
+      c.offers.forEach(function (x, n) {
+        var o = x.o;
+        h += card('<div style="font-size:18px;font-weight:bold">' + (c.offers.length > 1 ? "Propozycja " + (n + 1) + ": " : "") + E(o.hotel || "Oferta") + (o.stars ? " " + "★".repeat(Math.max(1, Math.min(5, parseInt(o.stars, 10) || 1))) : "") + "</div>" +
+          lines([o.party ? "👥 " + E(o.party) : "", o.resort ? "📍 " + E(o.resort) : "", o.when ? "📅 " + E(o.when) : "", o.nights ? "🌙 " + E(o.nights) + " " + (parseInt(o.nights, 10) === 1 ? "noc" : "nocy") : "", o.from ? "🛫 wylot z: " + E(o.from) : "", o.board ? "🍽 " + E(o.board) : "", o.note ? "ℹ️ " + E(o.note) : ""]) +
+          (x.key !== null ? (function () { var q = iofPriceParts(x, c.ppl); return priceBox(q.big, q.label, q.small); })() : "") +
+          img(o.image, o.hotel) + img(o.shot, "Oferta " + (o.hotel || "")) + btn(iofLink(o.url), "Sprawdź ofertę i zarezerwuj"));
+      });
+    }
+    var li = function (t) { return t.split(/\n+/).map(function (y) { return y.trim(); }).filter(Boolean).map(function (y) { return '<li style="margin:3px 0">' + E(y) + "</li>"; }).join(""); };
+    if (iof.incl.trim()) h += h2("✅ W cenie") + '<ul style="font-size:15px;line-height:1.6;color:#334155;margin:0 0 6px;padding-left:20px">' + li(iof.incl) + "</ul>";
+    if (iof.extra.trim()) h += h2("ℹ️ Dodatkowo / ważne") + '<ul style="font-size:15px;line-height:1.6;color:#334155;margin:0 0 6px;padding-left:20px">' + li(iof.extra) + "</ul>";
+    h += '<p style="font-size:15px;line-height:1.6;margin:22px 0 6px">W razie pytań śmiało odpisz na tę wiadomość.' + (iof.contact.trim() ? "<br>" + E(iof.contact.trim()).replace(/\n/g, "<br>") : "") + '</p><p style="font-size:15px;margin:0 0 14px">Pozdrawiam,<br><b>latajzgorylem.pl</b></p>' +
+      '<p style="font-size:11.5px;line-height:1.5;color:#94a3b8;margin:16px 0 0;border-top:1px solid #e2e8f0;padding-top:10px">Ceny na dzień ' + E(today) + ' — mogą ulec zmianie do czasu rezerwacji; aktualną cenę i dostępność sprawdzisz u partnera. Przyciski prowadzą do stron partnerów przez linki afiliacyjne: możemy otrzymać prowizję, bez dodatkowych kosztów dla Ciebie.</p></div>';
+    return h;
+  }
+  // ---- Wiadomość tekstowa na Facebook / Messenger (czytelna, bez HTML) ----
+  function iofTextFacebook() {
+    var c = iofCalc(), L = [], HR = "━━━━━━━━━━━━━━━━";
+    L.push("Dzień dobry" + (iof.client ? ", " + iof.client : "") + "! 👋");
+    L.push("Przygotowałem dla Ciebie ofertę: " + (iof.dest || "Twoja podróż") + " 🌍");
+    if (c.best) { var q = iofPriceParts(c.best, c.ppl); L.push(""); L.push("💰 " + (c.priced > 1 ? "Najtańsza propozycja: " : "Cena: ") + q.big + " " + q.label.toLowerCase() + (q.small ? " (" + q.small + ")" : "")); }
+    if (iof.valid) L.push("⏳ Oferta ważna do: " + iofDate(iof.valid));
+    var f = iof.flight;
+    if (f.route || c.fTot !== null) { L.push(""); L.push(HR); L.push("✈️ LOT"); if (f.route) L.push(f.route); if (f.dates) L.push("📅 " + f.dates); if (c.fTot !== null) L.push("💰 " + formatPrice(c.fTot, "PLN") + " razem za " + c.ppl + " os."); if (iofLink(f.link)) { L.push("👉 Zarezerwuj lot:"); L.push(iofLink(f.link)); } }
+    c.combos.forEach(function (x, n) {
+      L.push(""); L.push(HR); L.push("🏨 PROPOZYCJA " + (n + 1) + ": " + (x.h.name || "Nocleg") + (x.h.stars ? " " + x.h.stars + "★" : ""));
+      var m = [x.h.board ? "🍽 " + x.h.board : "", x.h.nights ? "🌙 " + x.h.nights + " nocy" : ""].filter(Boolean).join("  ·  "); if (m) L.push(m);
+      if (x.tot !== null) L.push("💰 Lot + nocleg razem: " + formatPrice(x.tot, "PLN") + (x.pp !== null ? " (średnio " + formatPrice(x.pp, "PLN") + " / os.)" : ""));
+      if (iofLink(x.h.link)) { L.push("👉 Zobacz i zarezerwuj:"); L.push(iofLink(x.h.link)); }
+    });
+    c.offers.forEach(function (x, n) {
+      var o = x.o; L.push(""); L.push(HR); L.push("🏖️ " + (c.offers.length > 1 ? "PROPOZYCJA " + (n + 1) + ": " : "") + (o.hotel || "Oferta") + (o.stars ? " " + o.stars + "★" : ""));
+      if (o.party) L.push("👥 " + o.party); if (o.resort) L.push("📍 " + o.resort); if (o.when) L.push("📅 " + o.when);
+      var m = [o.nights ? "🌙 " + o.nights + " nocy" : "", o.board ? "🍽 " + o.board : "", o.from ? "🛫 z: " + o.from : ""].filter(Boolean).join("  ·  "); if (m) L.push(m);
+      if (o.note) L.push("ℹ️ " + o.note);
+      if (x.key !== null) { var q2 = iofPriceParts(x, c.ppl); L.push("💰 " + q2.big + " " + q2.label.toLowerCase() + (q2.small ? " (" + q2.small + ")" : "")); }
+      if (iofLink(o.url)) { L.push("👉 Sprawdź szczegóły i zarezerwuj:"); L.push(iofLink(o.url)); }
+    });
+    if (iof.incl.trim()) { L.push(""); L.push(HR); L.push("✅ W CENIE"); iof.incl.split(/\n+/).forEach(function (y) { if (y.trim()) L.push("• " + y.trim()); }); }
+    if (iof.extra.trim()) { L.push(""); L.push("ℹ️ WAŻNE"); iof.extra.split(/\n+/).forEach(function (y) { if (y.trim()) L.push("• " + y.trim()); }); }
+    L.push(""); L.push("Ceny mogą ulec zmianie — aktualną cenę i dostępność sprawdzisz po kliknięciu. Daj znać, jeśli mam pomóc w wyborze! 😊");
+    if (iof.contact.trim()) L.push(iof.contact.trim());
+    L.push("— latajzgorylem.pl");
+    return L.join("\n");
+  }
   function iofTextSummary() {
     var c = iofCalc(), L = [];
     L.push("🏖️ " + (iof.dest || "Oferta indywidualna") + (iof.client ? " — dla: " + iof.client : ""));
@@ -3674,7 +3751,7 @@
     if (!iof) iof = iofLoad();
     return '<div class="iof-wrap"><div class="card iof-bar"><h2 style="margin:0 0 4px;font-size:18px">📄 Oferta indywidualna dla klienta</h2>' +
       '<p class="muted" style="margin:0 0 10px;font-size:13px">Wklej zrzut oferty z biura (<b>Ctrl+V</b>) — AI odczyta dane, a oferta z logo, ceną, zrzutem i przyciskiem rezerwacji buduje się obok na żywo. Kliknij <b>„Pobierz PDF”</b> (w oknie drukowania wybierz „Zapisz jako PDF”). Przyciski w PDF są klikalne. Szkic zapisuje się w tej przeglądarce.</p>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="iof_pdf">📄 Pobierz PDF / drukuj</button><button type="button" class="btn ghost" id="iof_copy">📋 Kopiuj jako wiadomość (WhatsApp / SMS)</button><button type="button" class="btn ghost" id="iof_new">🗑 Nowa oferta (wyczyść)</button></div><div id="iof_msg" class="hint" role="status" style="margin-top:6px"></div></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="iof_pdf">📄 Pobierz PDF / drukuj</button><button type="button" class="btn primary" id="iof_mail">✉️ Kopiuj jako e-mail (z grafikami)</button><button type="button" class="btn ghost" id="iof_fb">💬 Kopiuj na Facebook / Messenger</button><button type="button" class="btn ghost" id="iof_dl">💾 Pobierz e-mail (.html)</button><button type="button" class="btn ghost" id="iof_copy">📱 Krótko: SMS / WhatsApp</button><button type="button" class="btn ghost" id="iof_new">🗑 Nowa oferta (wyczyść)</button></div><div id="iof_msg" class="hint" role="status" style="margin-top:6px"></div></div>' +
       '<div class="iof-cols"><div id="iof_form">' + iofFormHtml() + '</div><div class="iof-prev"><div class="iof-prev-h">Podgląd — tak zobaczy to klient</div><div id="iof_doc">' + iofDocHtml() + "</div></div></div></div>";
   }
   function iofReadShots(files, cb) {
@@ -3800,6 +3877,29 @@
       var ok = function () { msg.textContent = "✔ Skopiowano — wklej klientowi w wiadomości."; };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, function () { fallbackCopy(txt); ok(); });
       else { fallbackCopy(txt); ok(); }
+    });
+    byId("iof_fb").addEventListener("click", function () {
+      var txt = iofTextFacebook(), ok = function () { msg.textContent = "✔ Skopiowano — wklej w Messengerze lub w poście/wiadomości na Facebooku (linki zrobią się klikalne)."; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, function () { fallbackCopy(txt); ok(); });
+      else { fallbackCopy(txt); ok(); }
+    });
+    byId("iof_mail").addEventListener("click", function () {
+      var html = iofEmailHtml(), plain = iofTextFacebook();
+      var ok = function () { msg.textContent = "✔ Skopiowano e-mail z grafikami — otwórz nową wiadomość (Gmail/Outlook) i wklej (Ctrl+V). Przyciski i zdjęcia wklejają się razem z tekstem."; };
+      var legacy = function () {
+        var d = document.createElement("div"); d.contentEditable = "true"; d.style.cssText = "position:fixed;left:-9999px;top:0;background:#fff"; d.innerHTML = html; document.body.appendChild(d);
+        var r = document.createRange(); r.selectNodeContents(d); var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        var good = false; try { good = document.execCommand("copy"); } catch (e) {} sel.removeAllRanges(); d.remove();
+        msg.textContent = good ? "✔ Skopiowano e-mail z grafikami — wklej (Ctrl+V) w nowej wiadomości." : "Nie udało się skopiować — użyj „Pobierz e-mail (.html)”.";
+      };
+      if (navigator.clipboard && window.ClipboardItem) {
+        navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([plain], { type: "text/plain" }) })]).then(ok, legacy);
+      } else legacy();
+    });
+    byId("iof_dl").addEventListener("click", function () {
+      var doc = '<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oferta – ' + escapeHtml(iof.dest || "podróż") + '</title></head><body style="margin:0;padding:16px;background:#f1f5f9">' + iofEmailHtml() + "</body></html>";
+      var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([doc], { type: "text/html;charset=utf-8" })); a.download = "oferta-" + (gdSlug(iof.dest || iof.client) || "indywidualna") + ".html";
+      document.body.appendChild(a); a.click(); a.remove(); msg.textContent = "✔ Pobrano plik — możesz go otworzyć w przeglądarce i skopiować do maila.";
     });
     byId("iof_new").addEventListener("click", function () {
       if (!window.confirm("Wyczyścić wszystkie pola oferty?")) return;
